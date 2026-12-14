@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <title>Admin · Agenda Vehicular</title>
   <link rel="stylesheet" href="../styles.css">
-  <script type="module" src="../app.js?v=8"></script>
+  <script type="module" src="../app.js?v=9"></script>
 </head>
 <body data-page="admin">
   <header class="topbar"><div class="topbar-inner"><span class="brand">AGENDA <span>VEHICULAR</span></span></div></header>
@@ -24,27 +24,33 @@
     </section>
     <section id="admin-panel" class="hidden stack">
       <div class="row no-print"><span class="grow"></span><button id="admin-logout" class="button secondary" type="button">Cerrar sesión de Admin</button></div>
-      <section class="card stack">
+      <section class="card stack no-print">
         <h2>Crear proveedor</h2>
         <form id="provider-create" class="form-grid">
           <div class="row"><div><label for="new-username">Nombre de usuario</label><input id="new-username" required maxlength="60" autocomplete="off"></div><div><label for="new-company">Empresa</label><input id="new-company" required maxlength="100"></div></div>
           <div><label for="new-password">Contraseña inicial</label><input id="new-password" type="password" required minlength="10" autocomplete="new-password"><small class="muted">Mínimo 10 caracteres. Se guarda como hash, no en texto legible.</small></div>
           <div><label for="new-fields">Campos adicionales (uno por línea, formato nombre=valor)</label><textarea id="new-fields" placeholder="Contacto=Ana&#10;Teléfono=3001234567"></textarea></div>
+          <div class="image-dropzone" id="new-provider-image-drop">
+            <label for="new-provider-image">Imagen del proveedor (opcional)</label>
+            <input id="new-provider-image" type="file" accept="image/jpeg,image/png,image/webp">
+            <span class="dropzone-hint">Arrastra JPG, PNG o WebP aquí, o selecciona un archivo. Se comprime antes de guardarse.</span>
+            <span id="new-provider-image-name" class="meta">Sin imagen seleccionada</span>
+          </div>
           <button class="button primary">Crear proveedor</button><p id="admin-create-status" class="status" role="status"></p>
         </form>
         <h3>Proveedores registrados</h3><div id="provider-list" class="list"></div>
       </section>
-      <section class="card stack">
+      <section id="report-card" class="card stack">
         <h2>Informe de cumplimiento</h2>
         <form id="report-form" class="form-grid no-print">
           <div class="row"><div><label for="report-from">Desde</label><input id="report-from" type="date" required></div><div><label for="report-to">Hasta</label><input id="report-to" type="date" required></div></div>
-          <div><label for="report-providers">Proveedores (deja sin seleccionar para incluir todos)</label><select id="report-providers" multiple size="5"></select></div>
+          <div class="stack"><label for="report-providers">Proveedores</label><select id="report-providers" multiple size="5"></select><button id="report-select-all" class="button secondary" type="button">Seleccionar todos</button></div>
           <button class="button primary">Generar informe</button>
         </form>
         <div class="row no-print"><button id="report-print" class="button secondary" type="button">Imprimir / Guardar PDF</button></div>
-        <div id="report-output"></div><p id="report-status" class="status" role="status"></p>
+        <div id="report-output"></div><p id="report-status" class="status no-print" role="status"></p>
       </section>
-      <section class="card stack">
+      <section class="card stack no-print">
         <h2>Eliminar historial de agendas</h2>
         <p class="notice">La eliminación es permanente. Las citas de ese rango dejarán de estar disponibles para informes.</p>
         <form id="delete-history-form" class="form-grid no-print">

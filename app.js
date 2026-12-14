@@ -25,6 +25,7 @@ const PASSWORD_ITERATIONS = 210_000;
 const AGENDA_PASSCODE = "nestle123";
 const ADMIN_PASSWORD_SALT = "FfYgscDNmCyzZ+CrkKZjNQ==";
 const ADMIN_PASSWORD_HASH = "W1PoL8BgauICWYwGLuY04SW2O7NsltRISAV1dUhFxag=";
+const MAX_PROVIDER_IMAGE_BYTES = 2 * 1024 * 1024;
 const API_ROOT = `https://api.github.com/repos/${OWNER}/${DATA_REPO}/contents`;
 const page = document.body.dataset.page;
 const $ = (id) => document.getElementById(id);
@@ -34,6 +35,8 @@ let tokenCheckComplete = !token;
 let providers = [];
 let appointments = [];
 let agendaRefreshTimer = null;
+let newProviderImageFile = null;
+const providerImageCache = new Map();
 
 class GitHubError extends Error {
   constructor(message, status, responseMessage = "") {
@@ -273,6 +276,111 @@ function encodeBase64UTF8(text) {
   return btoa(binary);
 }
 
+function encodeBase64Bytes(bytes) {
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  }
+  return btoa(binary);
+}
+
+async function compressProviderImage(file) {
+  const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+  if (!allowedTypes.has(file.type)) {
+    throw new Error("Elige una imagen JPG, PNG o WebP.");
+  }
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error("No se pudo abrir la imagen. Prueba con otro archivo JPG, PNG o WebP.");
+  }
+  try {
+    let scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    for (let resizeAttempt = 0; resizeAttempt < 8; resizeAttempt += 1) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d", { alpha: false });
+      if (!context) throw new Error("El navegador no pudo preparar la imagen.");
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.88, 0.78, 0.68, 0.58, 0.48]) {
+        const compressed = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", quality));
+        if (!compressed || compressed.type !== "image/webp") {
+          throw new Error("Este navegador no puede convertir imágenes a WebP.");
+        }
+        if (compressed.size <= MAX_PROVIDER_IMAGE_BYTES) return compressed;
+      }
+      scale *= 0.75;
+    }
+  } finally {
+    bitmap.close();
+  }
+  throw new Error("No se pudo comprimir la imagen a 2 MB. Prueba con una imagen más pequeña.");
+}
+
+async function getProviderImageDataUrl(path) {
+  if (!path) return "";
+  if (!providerImageCache.has(path)) {
+    const request = (async () => {
+      const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
+      let response;
+      try {
+        response = await fetch(`${API_ROOT}/${encodedPath}?ref=${BRANCH}&_=${Date.now()}`, {
+          cache: "no-store",
+          signal: controller.signal,
+          headers: {
+            Accept: "application/vnd.github.raw+json",
+            Authorization: `Bearer ${token}`,
+            "X-GitHub-Api-Version": "2022-11-28",
+          },
+        });
+      } catch {
+        if (controller.signal.aborted) {
+          throw new Error("La carga de una imagen tardó demasiado.");
+        }
+        throw new Error("No se pudo conectar para cargar una imagen.");
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+      if (!response.ok) {
+        throw new Error(`No se pudo cargar la imagen del proveedor (GitHub ${response.status}).`);
+      }
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (!bytes.length) throw new Error("La imagen del proveedor está vacía.");
+      return `data:image/webp;base64,${encodeBase64Bytes(bytes)}`;
+    })();
+    providerImageCache.set(path, request);
+  }
+  return providerImageCache.get(path);
+}
+
+async function uploadProviderImage(providerId, file) {
+  const compressed = await compressProviderImage(file);
+  const path = `provider-images/${providerId}.webp`;
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+  const existing = await githubRequest(`${API_ROOT}/${encodedPath}?ref=${BRANCH}`, token)
+    .catch((error) => {
+      if (error instanceof GitHubError && error.status === 404) return null;
+      throw error;
+    });
+  const body = {
+    message: `Update provider image for ${providerId}`,
+    content: encodeBase64Bytes(new Uint8Array(await compressed.arrayBuffer())),
+    branch: BRANCH,
+    ...(existing?.sha ? { sha: existing.sha } : {}),
+  };
+  await githubRequest(`${API_ROOT}/${encodedPath}`, token, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  providerImageCache.delete(path);
+  return path;
+}
+
 async function readJsonFile(path, authToken = token) {
   if (!authToken) throw new Error("Conecta primero el PAT de GitHub.");
   const separator = path.includes("?") ? "&" : "?";
@@ -438,11 +546,12 @@ async function initializeAgenda() {
   showAgendaGate();
   setStatus($("agenda-login-status"), "Cargando la agenda…");
   try {
-    appointments = sortAppointments(await readAppointments());
+    [providers, appointments] = await Promise.all([readProviders(), readAppointments()]);
+    appointments = sortAppointments(appointments);
     if (sessionStorage.getItem(AGENDA_SESSION_KEY) === "true") {
       setSectionVisible("agenda-gate", false);
       setSectionVisible("agenda-panel", true);
-      renderAgenda();
+      await renderAgenda();
     } else {
       showAgendaGate();
       setStatus($("agenda-login-status"), "");
@@ -455,8 +564,9 @@ async function initializeAgenda() {
     agendaRefreshTimer = window.setInterval(async () => {
       if (!token || document.visibilityState !== "visible" || sessionStorage.getItem(AGENDA_SESSION_KEY) !== "true") return;
       try {
-        appointments = sortAppointments(await readAppointments());
-        renderAgenda();
+        [providers, appointments] = await Promise.all([readProviders(), readAppointments()]);
+        appointments = sortAppointments(appointments);
+        await renderAgenda();
       } catch (error) {
         setStatus($("agenda-status"), error.message, "error");
       }
@@ -464,7 +574,35 @@ async function initializeAgenda() {
   }
 }
 
-function renderAgenda() {
+async function applyAgendaProviderBackgrounds() {
+  const providerById = new Map(providers.map((provider) => [provider.id, provider]));
+  const imagePaths = [...new Set(
+    [...document.querySelectorAll(".appointment-card[data-provider-id]")]
+      .map((card) => providerById.get(card.dataset.providerId)?.imagePath)
+      .filter(Boolean),
+  )];
+  const imageResults = await Promise.all(imagePaths.map(async (path) => {
+    try {
+      return { path, dataUrl: await getProviderImageDataUrl(path) };
+    } catch (error) {
+      providerImageCache.delete(path);
+      return { path, error };
+    }
+  }));
+  const dataUrls = new Map(imageResults.filter((item) => item.dataUrl).map((item) => [item.path, item.dataUrl]));
+  document.querySelectorAll(".appointment-card[data-provider-id]").forEach((card) => {
+    const path = providerById.get(card.dataset.providerId)?.imagePath;
+    const dataUrl = path && dataUrls.get(path);
+    if (dataUrl) card.style.setProperty("--appointment-bg", `url("${dataUrl}")`);
+    else card.style.removeProperty("--appointment-bg");
+  });
+  const imageErrors = imageResults.filter((item) => item.error);
+  if (imageErrors.length) {
+    setStatus($("agenda-status"), "Algunas imágenes de proveedores no se pudieron cargar.", "error");
+  }
+}
+
+async function renderAgenda() {
   const pending = appointments.filter((appointment) =>
     appointment.status === "pending" && !isAppointmentDue(appointment),
   );
@@ -474,7 +612,7 @@ function renderAgenda() {
   const evaluated = appointments.filter((appointment) => appointment.status !== "pending");
   $("agenda-arrived").innerHTML = arrived.length
     ? arrived.map((appointment) => `
-      <details class="item appointment-card">
+      <details class="item appointment-card" data-provider-id="${escapeHTML(appointment.providerId)}">
         <summary class="appointment-summary">
           <span><b>${escapeHTML(appointment.title || `${appointment.company} · @${appointment.providerUsername}`)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
           <span class="pill">Ya llegó la hora</span>
@@ -499,7 +637,7 @@ function renderAgenda() {
     : '<div class="empty">No hay llegadas que hayan alcanzado su fecha y hora.</div>';
   $("agenda-pending").innerHTML = pending.length
     ? pending.map((appointment) => `
-      <details class="item appointment-card">
+      <details class="item appointment-card" data-provider-id="${escapeHTML(appointment.providerId)}">
         <summary class="appointment-summary">
           <span><b>${escapeHTML(appointment.title || `${appointment.company} · @${appointment.providerUsername}`)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
           <span class="pill">Pendiente</span>
@@ -516,7 +654,7 @@ function renderAgenda() {
     : '<div class="empty">No hay llegadas futuras pendientes.</div>';
   $("agenda-history").innerHTML = evaluated.length
     ? evaluated.map((appointment) => `
-      <details class="item appointment-card">
+      <details class="item appointment-card" data-provider-id="${escapeHTML(appointment.providerId)}">
         <summary class="appointment-summary">
           <span><b>${escapeHTML(appointment.title || `${appointment.company} · @${appointment.providerUsername}`)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
           <span class="pill">${appointment.status === "completed" ? "Cumplió" : "No cumplió"}</span>
@@ -532,6 +670,7 @@ function renderAgenda() {
       </details>
     `).join("")
     : '<div class="empty">Todavía no hay citas evaluadas.</div>';
+  await applyAgendaProviderBackgrounds();
 }
 
 async function submitEvaluation(event) {
@@ -561,8 +700,9 @@ async function submitEvaluation(event) {
       appointment.evaluatedAt = new Date().toISOString();
       return { data };
     });
-    appointments = sortAppointments(await readAppointments());
-    renderAgenda();
+    [providers, appointments] = await Promise.all([readProviders(), readAppointments()]);
+    appointments = sortAppointments(appointments);
+    await renderAgenda();
     setStatus(status, "Evaluación guardada. La cita ya no aparece en pendientes.", "success");
   } catch (error) {
     setStatus(status, error.message, "error");
@@ -752,8 +892,8 @@ async function initializeAdmin() {
     [providers, appointments] = await Promise.all([readProviders(), readAppointments()]);
     renderProviderList();
     populateReportProviders();
-    $("report-from").value = bogotaDate();
-    $("report-to").value = bogotaDate();
+    $("report-from").value = addDays(bogotaDate(), -30);
+    $("report-to").value = addDays(bogotaDate(), 30);
     $("delete-from").value = bogotaDate();
     $("delete-to").value = bogotaDate();
     setSectionVisible("admin-panel", true);
@@ -802,12 +942,113 @@ function renderProviderList() {
     ? [...providers].sort((a, b) => a.company.localeCompare(b.company))
       .map((provider) => `
         <article class="item">
-          <h3>${escapeHTML(provider.company)} · @${escapeHTML(provider.username)}</h3>
-          ${renderCustomFields(provider.fields)}
-          <p class="meta">Cuenta creada ${escapeHTML((provider.createdAt ?? "").slice(0, 10))}</p>
+          <div class="provider-image-row">
+            <img class="provider-image-preview" data-provider-image-preview="${escapeHTML(provider.id)}" alt="" ${provider.imagePath ? "" : "hidden"}>
+            <div class="provider-image-upload">
+              <h3>${escapeHTML(provider.company)} · @${escapeHTML(provider.username)}</h3>
+              ${renderCustomFields(provider.fields)}
+              <p class="meta">Cuenta creada ${escapeHTML((provider.createdAt ?? "").slice(0, 10))}</p>
+              <div class="image-dropzone" data-provider-image-drop="${escapeHTML(provider.id)}">
+                <label for="provider-image-${escapeHTML(provider.id)}">${provider.imagePath ? "Reemplazar imagen" : "Agregar imagen"}</label>
+                <input id="provider-image-${escapeHTML(provider.id)}" data-provider-image-input="${escapeHTML(provider.id)}" type="file" accept="image/jpeg,image/png,image/webp">
+                <span class="dropzone-hint">Arrastra JPG, PNG o WebP aquí. Máximo 2 MB después de comprimir.</span>
+                <span class="meta" data-provider-image-status="${escapeHTML(provider.id)}">${provider.imagePath ? "Imagen guardada" : "Sin imagen"}</span>
+              </div>
+            </div>
+          </div>
         </article>
       `).join("")
     : '<div class="empty">Todavía no hay proveedores.</div>';
+  providers.forEach((provider) => {
+    const dropzone = document.querySelector(`[data-provider-image-drop="${provider.id}"]`);
+    if (dropzone) {
+      bindImageDropzone(dropzone, (file) => updateProviderImage(provider.id, file));
+    }
+    if (provider.imagePath) loadProviderPreview(provider);
+  });
+}
+
+async function loadProviderPreview(provider) {
+  const image = document.querySelector(`[data-provider-image-preview="${provider.id}"]`);
+  if (!image) return;
+  try {
+    image.src = await getProviderImageDataUrl(provider.imagePath);
+    image.hidden = false;
+  } catch (error) {
+    providerImageCache.delete(provider.imagePath);
+    const status = document.querySelector(`[data-provider-image-status="${provider.id}"]`);
+    if (status) status.textContent = error.message;
+  }
+}
+
+function isSupportedImage(file) {
+  return ["image/jpeg", "image/png", "image/webp"].includes(file.type);
+}
+
+function handleNewProviderImage(file) {
+  if (!isSupportedImage(file)) {
+    newProviderImageFile = null;
+    $("new-provider-image").value = "";
+    $("new-provider-image-name").textContent = "Elige un archivo JPG, PNG o WebP.";
+    return;
+  }
+  newProviderImageFile = file;
+  $("new-provider-image-name").textContent = file.name;
+}
+
+async function updateProviderImage(providerId, file) {
+  const status = document.querySelector(`[data-provider-image-status="${providerId}"]`);
+  if (!isSupportedImage(file)) {
+    setStatus(status, "Elige una imagen JPG, PNG o WebP.", "error");
+    return;
+  }
+  const input = document.querySelector(`[data-provider-image-input="${providerId}"]`);
+  if (input) input.disabled = true;
+  setStatus(status, "Comprimiendo y guardando imagen…");
+  try {
+    const imagePath = await uploadProviderImage(providerId, file);
+    await updateJsonFile(USERS_PATH, (data) => {
+      const provider = data.providers.find((item) => item.id === providerId);
+      if (!provider) throw new Error("No se encontró el proveedor para asociar la imagen.");
+      provider.imagePath = imagePath;
+      return { data };
+    });
+    providers = await readProviders();
+    renderProviderList();
+    setStatus(
+      document.querySelector(`[data-provider-image-status="${providerId}"]`),
+      "Imagen guardada.",
+      "success",
+    );
+  } catch (error) {
+    setStatus(status, error.message, "error");
+    if (input) input.disabled = false;
+  }
+}
+
+function bindImageDropzone(dropzone, onFile) {
+  const input = dropzone.querySelector('input[type="file"]');
+  input.addEventListener("change", () => {
+    const file = input.files?.[0];
+    if (file) onFile(file);
+  });
+  dropzone.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    dropzone.classList.add("dragover");
+  });
+  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+  dropzone.addEventListener("drop", (event) => {
+    event.preventDefault();
+    dropzone.classList.remove("dragover");
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    if (input) {
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      input.files = transfer.files;
+    }
+    onFile(file);
+  });
 }
 
 function populateReportProviders() {
@@ -826,6 +1067,7 @@ async function createProvider(event) {
   const username = $("new-username").value.trim().toLowerCase();
   const company = $("new-company").value.trim();
   const password = $("new-password").value;
+  const imageFile = newProviderImageFile;
   if (!/^[a-z0-9._-]{3,60}$/.test(username)) {
     setStatus(status, "El usuario debe tener 3–60 caracteres: letras sin acento, números, punto, guion o guion bajo.", "error");
     return;
@@ -838,6 +1080,10 @@ async function createProvider(event) {
   setStatus(status, "Creando cuenta…");
   try {
     const fields = parseCustomFields($("new-fields").value);
+    const existingProviders = await readProviders();
+    if (existingProviders.some((provider) => provider.username.toLowerCase() === username)) {
+      throw new Error("Ese nombre de usuario ya existe.");
+    }
     const passwordRecord = await hashPassword(password);
     const newProvider = {
       id: crypto.randomUUID(),
@@ -847,6 +1093,10 @@ async function createProvider(event) {
       password: passwordRecord,
       createdAt: new Date().toISOString(),
     };
+    if (imageFile) {
+      setStatus(status, "Comprimiendo la imagen del proveedor…");
+      newProvider.imagePath = await uploadProviderImage(newProvider.id, imageFile);
+    }
     await updateJsonFile(USERS_PATH, (data) => {
       if (!Array.isArray(data.providers)) throw new Error("El archivo de proveedores no tiene el formato esperado.");
       if (data.providers.some((provider) => provider.username.toLowerCase() === username)) {
@@ -859,6 +1109,8 @@ async function createProvider(event) {
     renderProviderList();
     populateReportProviders();
     form.reset();
+    newProviderImageFile = null;
+    $("new-provider-image-name").textContent = "Sin imagen seleccionada";
     setStatus(status, `Cuenta @${username} creada.`, "success");
   } catch (error) {
     setStatus(status, error.message, "error");
@@ -994,8 +1246,9 @@ function bindPageEvents() {
     $("agenda-arrived").addEventListener("submit", submitEvaluation);
     $("agenda-refresh").addEventListener("click", async () => {
       try {
-        appointments = sortAppointments(await readAppointments());
-        renderAgenda();
+        [providers, appointments] = await Promise.all([readProviders(), readAppointments()]);
+        appointments = sortAppointments(appointments);
+        await renderAgenda();
         setStatus($("agenda-status"), "Agenda actualizada.", "success");
       } catch (error) {
         setStatus($("agenda-status"), error.message, "error");
@@ -1021,9 +1274,15 @@ function bindPageEvents() {
     $("booking-form").addEventListener("submit", createBooking);
   }
   if (page === "admin") {
+    bindImageDropzone($("new-provider-image-drop"), handleNewProviderImage);
     $("admin-login").addEventListener("submit", submitAdminLogin);
     $("admin-logout").addEventListener("click", logoutAdmin);
     $("provider-create").addEventListener("submit", createProvider);
+    $("report-select-all").addEventListener("click", () => {
+      [...$("report-providers").options].forEach((option) => {
+        option.selected = true;
+      });
+    });
     $("report-form").addEventListener("submit", generateReport);
     $("report-print").addEventListener("click", () => window.print());
     $("delete-history-form").addEventListener("submit", deleteHistory);

@@ -4,6 +4,8 @@ Sitio público con la agenda en `/` y vistas separadas en `/proveedores/` y `/ad
 
 Las reservas muestran horas en formato de 12 horas en todas las vistas. Los proveedores pueden incluir un título y una descripción opcionales; ambos aparecen en la agenda, en sus próximas llegadas y en los informes.
 
+Admin permite cargar imágenes JPG, PNG o WebP al crear proveedores o reemplazarlas después. Se convierten a WebP de hasta 2 MB, se guardan en `provider-images/` dentro del repositorio privado y aparecen suavemente difuminadas como fondo de las citas de Agenda. El informe impreso oculta las herramientas de creación de proveedores y eliminación del historial.
+
 ## Publicar
 
 El workflow de GitHub Actions despliega el contenido de `main` a GitHub Pages. En Settings → Pages, selecciona **GitHub Actions** como fuente si aún no está configurada.
