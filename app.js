@@ -24,6 +24,8 @@ const API_ROOT = `https://api.github.com/repos/${OWNER}/${DATA_REPO}/contents`;
 const page = document.body.dataset.page;
 const $ = (id) => document.getElementById(id);
 let token = loadSavedToken();
+let tokenValidated = false;
+let tokenCheckComplete = !token;
 let providers = [];
 let appointments = [];
 let agendaRefreshTimer = null;
@@ -126,8 +128,22 @@ function renderTokenPanel() {
   const root = $("token-panel");
   if (!root) return;
   root.innerHTML = tokenPanelMarkup();
+  root.classList.toggle("hidden", tokenValidated || (Boolean(token) && !tokenCheckComplete));
   $("pat-form").addEventListener("submit", saveTokenFromForm);
   $("pat-clear")?.addEventListener("click", clearSavedToken);
+}
+
+async function verifyToken(authToken) {
+  const [usersFile, appointmentsFile] = await Promise.all([
+    readJsonFile(USERS_PATH, authToken),
+    readJsonFile(APPOINTMENTS_PATH, authToken),
+  ]);
+  if (usersFile.data.version !== 1 || !Array.isArray(usersFile.data.providers)) {
+    throw new Error("El archivo de proveedores tiene un formato inesperado.");
+  }
+  if (appointmentsFile.data.version !== 1 || !Array.isArray(appointmentsFile.data.appointments)) {
+    throw new Error("El archivo de agendas tiene un formato inesperado.");
+  }
 }
 
 async function saveTokenFromForm(event) {
@@ -144,11 +160,12 @@ async function saveTokenFromForm(event) {
   button.disabled = true;
   setStatus(status, "Verificando acceso al repositorio…");
   try {
-    await githubRequest(`${API_ROOT}/${USERS_PATH}?ref=${BRANCH}`, candidate);
+    await verifyToken(candidate);
     localStorage.setItem(TOKEN_KEY, candidate);
     token = candidate;
+    tokenValidated = true;
+    tokenCheckComplete = true;
     renderTokenPanel();
-    setStatus($("pat-status"), "Clave Larga guardada en este navegador.", "success");
     await initializePage();
   } catch (error) {
     setStatus(status, error.message, "error");
@@ -161,11 +178,13 @@ function clearSavedToken() {
   try {
     localStorage.removeItem(TOKEN_KEY);
     token = "";
+    tokenValidated = false;
+    tokenCheckComplete = true;
     renderTokenPanel();
     if (page === "agenda") showAgendaGate();
     if (page === "providers") showProviderLogin();
     if (page === "admin") $("admin-panel")?.classList.add("hidden");
-    setStatus($("pat-status"), "PAT quitado de este navegador.", "success");
+    setStatus($("pat-status"), "Clave Larga quitada de este navegador.", "success");
   } catch {
     setStatus($("pat-status"), "No se pudo quitar la Clave Larga. Revisa la configuración de almacenamiento del navegador.", "error");
   }
@@ -896,4 +915,18 @@ function bindPageEvents() {
 }
 
 bindPageEvents();
-if (token) initializePage();
+if (token) {
+  verifyToken(token)
+    .then(() => {
+      tokenValidated = true;
+      tokenCheckComplete = true;
+      renderTokenPanel();
+      return initializePage();
+    })
+    .catch((error) => {
+      tokenValidated = false;
+      tokenCheckComplete = true;
+      renderTokenPanel();
+      setStatus($("pat-status"), error.message, "error");
+    });
+}

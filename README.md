@@ -8,7 +8,7 @@ El workflow de GitHub Actions despliega el contenido de `main` a GitHub Pages. E
 
 ## PAT usado por las páginas
 
-Cada dispositivo autorizado pega el sufijo de su fine-grained PAT en el campo **Clave Larga**; la página agrega `github_pat_` y guarda la clave completa en `localStorage` del navegador. El PAT debe estar limitado a `vip32189/BUGALAGRANDE` y tener **Contents: Read and write**. No se incluye en el repositorio ni se envía en el código HTML/JavaScript. Usa “Quitar Clave Larga de este navegador” para borrarlo del dispositivo.
+Cada dispositivo autorizado pega el sufijo de su fine-grained PAT en el campo **Clave Larga**; la página agrega `github_pat_` y guarda la clave completa en `localStorage` del navegador. Primero verifica que pueda leer los archivos de usuarios y agendas; al validarse, oculta la conexión y muestra la vista de Agenda, Proveedores o Admin. Al volver desde ese mismo navegador, valida la clave guardada sin volver a mostrar el formulario. Si la clave ya no funciona, vuelve a mostrar la conexión. El PAT debe estar limitado a `vip32189/BUGALAGRANDE` y tener **Contents: Read and write**. No se incluye en el repositorio ni se envía en el código HTML/JavaScript.
 
 **Importante:** cualquier persona que obtenga este PAT puede leer, modificar o borrar todo el repositorio privado, crear usuarios y borrar citas desde Admin. El inicio de sesión de proveedor y la clave sencilla de Agenda no limitan los permisos del PAT. El PAT guardado también puede ser accesible para otras personas que usen el mismo perfil del navegador o para código malicioso que se ejecute en el sitio. Solo entrégalo a personas de confianza y revócalo si deja de ser necesario.
 
