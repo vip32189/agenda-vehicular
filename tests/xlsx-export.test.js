@@ -59,6 +59,9 @@ test("report export creates a valid workbook with summary and appointment sheets
   assert.match(files.get("xl/worksheets/sheet1.xml"), /Empresa &amp; Hijos/);
   assert.match(files.get("xl/worksheets/sheet1.xml"), /<t>Sin datos evaluados<\/t>/);
   assert.match(files.get("xl/worksheets/sheet1.xml"), /<v>1<\/v>/);
+  assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="G2"><v>100<\/v><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="G3"><v>100<\/v><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="G4" t="inlineStr"><is><t>Sin datos evaluados<\/t><\/is><\/c>/);
   assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="F2" t="inlineStr"><is><t>=no es fórmula<\/t><\/is><\/c>/);
   assert.match(files.get("xl/worksheets/sheet2.xml"), /Pendiente/);
 });

@@ -11,7 +11,7 @@ import {
   normalizeGitHubToken,
   sortAppointments,
 } from "./domain.js";
-import { createReportXlsx } from "./xlsx-export.js";
+import { createReportXlsx } from "./xlsx-export.js?v=2";
 
 const OWNER = "vip32189";
 const DATA_REPO = "BUGALAGRANDE";
