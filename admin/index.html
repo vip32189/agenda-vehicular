@@ -7,14 +7,23 @@
   <link rel="icon" href="data:,">
   <title>Admin · Agenda Vehicular</title>
   <link rel="stylesheet" href="../styles.css">
-  <script type="module" src="../app.js?v=3"></script>
+  <script type="module" src="../app.js?v=4"></script>
 </head>
 <body data-page="admin">
-  <header class="topbar"><div class="topbar-inner"><a class="brand" href="../">AGENDA <span>VEHICULAR</span></a><nav class="nav"><a href="../agenda/">Agenda</a><a href="../proveedores/">Proveedores</a></nav></div></header>
+  <header class="topbar"><div class="topbar-inner"><span class="brand">AGENDA <span>VEHICULAR</span></span></div></header>
   <main class="shell">
     <section class="hero"><p class="eyebrow">Administración</p><h1>Admin</h1><p class="muted">Crea cuentas de proveedores, consulta informes y administra el historial.</p></section>
     <section id="token-panel" class="card token-card"></section>
+    <section id="admin-login-panel" class="card stack hidden">
+      <h2>Acceso de administración</h2>
+      <form id="admin-login" class="form-grid">
+        <div><label for="admin-password">Contraseña de Admin</label><input id="admin-password" type="password" autocomplete="current-password" required></div>
+        <button class="button primary">Entrar</button>
+        <p id="admin-login-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
     <section id="admin-panel" class="hidden stack">
+      <div class="row no-print"><span class="grow"></span><button id="admin-logout" class="button secondary" type="button">Cerrar sesión de Admin</button></div>
       <section class="card stack">
         <h2>Crear proveedor</h2>
         <form id="provider-create" class="form-grid">

@@ -16,10 +16,13 @@ const BRANCH = "main";
 const TOKEN_KEY = "agendaVehicular.githubPat";
 const PROVIDER_SESSION_KEY = "agendaVehicular.providerSession";
 const AGENDA_SESSION_KEY = "agendaVehicular.agendaUnlocked";
+const ADMIN_SESSION_KEY = "agendaVehicular.adminUnlocked";
 const USERS_PATH = "data/users.json";
 const APPOINTMENTS_PATH = "data/appointments.json";
 const PASSWORD_ITERATIONS = 210_000;
 const AGENDA_PASSCODE = "nestle123";
+const ADMIN_PASSWORD_SALT = "FfYgscDNmCyzZ+CrkKZjNQ==";
+const ADMIN_PASSWORD_HASH = "W1PoL8BgauICWYwGLuY04SW2O7NsltRISAV1dUhFxag=";
 const API_ROOT = `https://api.github.com/repos/${OWNER}/${DATA_REPO}/contents`;
 const page = document.body.dataset.page;
 const $ = (id) => document.getElementById(id);
@@ -187,9 +190,21 @@ function clearSavedToken() {
     tokenValidated = false;
     tokenCheckComplete = true;
     renderTokenPanel();
-    if (page === "agenda") showAgendaGate();
-    if (page === "providers") showProviderLogin();
-    if (page === "admin") $("admin-panel")?.classList.add("hidden");
+    if (page === "agenda") {
+      sessionStorage.removeItem(AGENDA_SESSION_KEY);
+      setSectionVisible("agenda-gate", false);
+      setSectionVisible("agenda-panel", false);
+    }
+    if (page === "providers") {
+      clearProviderSession();
+      setSectionVisible("provider-login-panel", false);
+      setSectionVisible("provider-panel", false);
+    }
+    if (page === "admin") {
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      setSectionVisible("admin-login-panel", false);
+      setSectionVisible("admin-panel", false);
+    }
     setStatus($("pat-status"), "Clave Larga quitada de este navegador.", "success");
   } catch {
     setStatus($("pat-status"), "No se pudo quitar la Clave Larga. Revisa la configuración de almacenamiento del navegador.", "error");
@@ -674,6 +689,10 @@ async function createBooking(event) {
 }
 
 async function initializeAdmin() {
+  const isUnlocked = sessionStorage.getItem(ADMIN_SESSION_KEY) === "true";
+  setSectionVisible("admin-login-panel", !isUnlocked);
+  setSectionVisible("admin-panel", false);
+  if (!isUnlocked) return;
   try {
     [providers, appointments] = await Promise.all([readProviders(), readAppointments()]);
     renderProviderList();
@@ -685,8 +704,42 @@ async function initializeAdmin() {
     setSectionVisible("admin-panel", true);
   } catch (error) {
     setSectionVisible("admin-panel", false);
-    setStatus($("pat-status"), error.message, "error");
+    setSectionVisible("admin-login-panel", true);
+    setStatus($("admin-login-status"), error.message, "error");
   }
+}
+
+async function submitAdminLogin(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button");
+  const status = $("admin-login-status");
+  button.disabled = true;
+  setStatus(status, "Verificando contraseña…");
+  try {
+    const entered = await hashPassword(
+      $("admin-password").value,
+      ADMIN_PASSWORD_SALT,
+      PASSWORD_ITERATIONS,
+    );
+    if (!equalHash(entered.hash, ADMIN_PASSWORD_HASH)) {
+      throw new Error("La contraseña no es correcta.");
+    }
+    sessionStorage.setItem(ADMIN_SESSION_KEY, "true");
+    form.reset();
+    await initializeAdmin();
+  } catch (error) {
+    setStatus(status, error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function logoutAdmin() {
+  sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  setSectionVisible("admin-panel", false);
+  setSectionVisible("admin-login-panel", true);
+  setStatus($("admin-login-status"), "Sesión de Admin cerrada.", "success");
 }
 
 function renderProviderList() {
@@ -913,6 +966,8 @@ function bindPageEvents() {
     $("booking-form").addEventListener("submit", createBooking);
   }
   if (page === "admin") {
+    $("admin-login").addEventListener("submit", submitAdminLogin);
+    $("admin-logout").addEventListener("click", logoutAdmin);
     $("provider-create").addEventListener("submit", createProvider);
     $("report-form").addEventListener("submit", generateReport);
     $("report-print").addEventListener("click", () => window.print());
