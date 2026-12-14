@@ -128,10 +128,14 @@ function tokenPanelMarkup() {
 function renderTokenPanel() {
   const root = $("token-panel");
   if (!root) return;
-  const shouldHide = tokenValidated || (Boolean(token) && !tokenCheckComplete);
-  if (shouldHide) {
+  if (tokenValidated) {
     root.replaceChildren();
     root.classList.add("hidden");
+    return;
+  }
+  if (token && !tokenCheckComplete) {
+    root.innerHTML = '<p class="status" role="status" aria-live="polite">Conectando y verificando la Clave Larga…</p>';
+    root.classList.remove("hidden");
     return;
   }
   root.innerHTML = tokenPanelMarkup();
@@ -211,10 +215,13 @@ function clearSavedToken() {
 
 async function githubRequest(url, authToken, options = {}) {
   let response;
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
   try {
     response = await fetch(url, {
       ...options,
       cache: "no-store",
+      signal: controller.signal,
       headers: {
         Accept: "application/vnd.github+json",
         Authorization: `Bearer ${authToken}`,
@@ -222,8 +229,13 @@ async function githubRequest(url, authToken, options = {}) {
         ...(options.headers ?? {}),
       },
     });
-  } catch {
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error("La conexión con GitHub tardó demasiado. Comprueba tu conexión e inténtalo de nuevo.");
+    }
     throw new Error("No se pudo conectar con GitHub. Comprueba tu conexión e inténtalo de nuevo.");
+  } finally {
+    window.clearTimeout(timeoutId);
   }
   const responseText = await response.text();
   let payload = {};
@@ -423,6 +435,8 @@ function showProviderLogin() {
 }
 
 async function initializeAgenda() {
+  showAgendaGate();
+  setStatus($("agenda-login-status"), "Cargando la agenda…");
   try {
     appointments = sortAppointments(await readAppointments());
     if (sessionStorage.getItem(AGENDA_SESSION_KEY) === "true") {
@@ -431,6 +445,7 @@ async function initializeAgenda() {
       renderAgenda();
     } else {
       showAgendaGate();
+      setStatus($("agenda-login-status"), "");
     }
   } catch (error) {
     showAgendaGate();
@@ -556,6 +571,8 @@ async function submitEvaluation(event) {
 }
 
 async function initializeProviders() {
+  showProviderLogin();
+  setStatus($("provider-login-status"), "Cargando acceso de proveedores…");
   try {
     providers = await readProviders();
     const session = savedProviderSession();
@@ -565,10 +582,11 @@ async function initializeProviders() {
     } else {
       if (session) clearProviderSession();
       showProviderLogin();
+      setStatus($("provider-login-status"), "");
     }
   } catch (error) {
-    setStatus($("provider-login-status"), error.message, "error");
     showProviderLogin();
+    setStatus($("provider-login-status"), error.message, "error");
   }
 }
 
@@ -600,6 +618,7 @@ async function providerLogin(event) {
 }
 
 async function showProviderDashboard(provider) {
+  appointments = await readAppointments();
   setSectionVisible("provider-login-panel", false);
   setSectionVisible("provider-panel", true);
   $("provider-greeting").textContent = `Hola, ${provider.username}`;
@@ -608,7 +627,6 @@ async function showProviderDashboard(provider) {
   dateInput.min = firstBookableDate();
   dateInput.value = "";
   $("booking-time").innerHTML = '<option value="">Selecciona fecha primero</option>';
-  appointments = await readAppointments();
   renderProviderAppointments(provider);
 }
 
