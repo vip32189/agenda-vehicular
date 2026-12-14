@@ -53,9 +53,6 @@ textarea { min-height: 92px; resize: vertical; }
 .token-card { display: grid; gap: 12px; border: 1px solid #eed487; background: #fffaf0; }
 .token-card details { color: #535c63; font-size: .9rem; }
 .token-card summary { cursor: pointer; font-weight: 750; color: #493910; }
-.token-entry { display: flex; align-items: stretch; }
-.token-prefix { display: inline-flex; align-items: center; padding: 0 11px; border: 1px solid #b9c5cf; border-right: 0; border-radius: 8px 0 0 8px; background: #eef3f6; color: #435260; font-family: ui-monospace, monospace; }
-.token-entry input { border-radius: 0 8px 8px 0; }
 .small { font-size: .84rem; }
 .token-row { display: flex; gap: 8px; align-items: end; }
 .token-row .grow { flex: 1; }

@@ -112,11 +112,7 @@ function tokenPanelMarkup() {
     <form id="pat-form" class="form-grid">
       <div>
         <label for="pat-input">${saved ? "Cambiar Clave Larga" : "Clave Larga"}</label>
-        <div class="token-entry">
-          <span class="token-prefix" aria-hidden="true">github_pat_</span>
-          <input id="pat-input" type="password" autocomplete="current-password" spellcheck="false" placeholder="Escribe el resto de la clave" ${saved ? "" : "required"} aria-describedby="token-prefix-help">
-        </div>
-        <span id="token-prefix-help" class="muted small">El prefijo <code>github_pat_</code> se agrega automáticamente.</span>
+        <input id="pat-input" type="password" autocomplete="current-password" spellcheck="false" placeholder="Escribe tu clave" ${saved ? "" : "required"}>
       </div>
       <div class="token-row">
         <button id="pat-save" class="button primary" type="submit">${saved ? "Guardar Clave Larga" : "Guardar Clave Larga en este navegador"}</button>
