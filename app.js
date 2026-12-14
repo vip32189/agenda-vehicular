@@ -432,6 +432,7 @@ async function initializeAgenda() {
       showAgendaGate();
     }
   } catch (error) {
+    showAgendaGate();
     setStatus($("agenda-login-status"), error.message, "error");
   }
   if (!agendaRefreshTimer) {

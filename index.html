@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <title>Agenda Vehicular · Llegadas</title>
   <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.js?v=5"></script>
+  <script type="module" src="./app.js?v=6"></script>
 </head>
 <body data-page="agenda">
   <header class="topbar"><div class="topbar-inner"><span class="brand">AGENDA <span>VEHICULAR</span></span></div></header>
@@ -19,9 +19,10 @@
       <form id="agenda-login" class="form-grid"><div><label for="agenda-passcode">Clave</label><input id="agenda-passcode" type="password" autocomplete="current-password" required></div><button class="button primary">Entrar</button><p id="agenda-login-status" class="status" role="status"></p></form>
     </section>
     <section id="agenda-panel" class="hidden stack">
-      <div class="row no-print"><h2 class="grow">Llegadas por evaluar</h2><button id="agenda-refresh" class="button secondary" type="button">Actualizar</button><button id="agenda-lock" class="button secondary" type="button">Cerrar sesión</button></div>
-      <div id="agenda-list" class="list"></div>
-      <section class="card"><h2>Historial evaluado</h2><p class="muted">Las llegadas enviadas dejan de aparecer en la lista pendiente. El historial se conserva para informes y puede eliminarse desde Admin.</p><div id="agenda-history" class="list"></div></section>
+      <div class="row no-print"><h2 class="grow">Llegadas</h2><button id="agenda-refresh" class="button secondary" type="button">Actualizar</button><button id="agenda-lock" class="button secondary" type="button">Cerrar sesión</button></div>
+      <section class="card stack"><h2>Ya llegaron</h2><p class="muted">Solo se pueden evaluar cuando llega la fecha y hora de la cita.</p><div id="agenda-arrived" class="list"></div></section>
+      <section class="card stack"><h2>Pendientes</h2><p class="muted">Abre una orden para consultar sus detalles. La evaluación se habilita al llegar la hora programada.</p><div id="agenda-pending" class="list"></div></section>
+      <section class="card stack"><h2>Historial evaluado</h2><p class="muted">Las llegadas enviadas dejan de aparecer en las secciones pendientes y ya llegaron. El historial se conserva para informes y puede eliminarse desde Admin.</p><div id="agenda-history" class="list"></div></section>
       <p id="agenda-status" class="status" role="status" aria-live="polite"></p>
     </section>
   </main>
