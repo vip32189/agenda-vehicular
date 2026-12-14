@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  SLOT_TIMES,
+  addDays,
+  firstBookableDate,
+  getComplianceReport,
+  isBookableDate,
+  isSunday,
+} from "../domain.js";
+
+test("booking starts seven Colombia calendar days ahead and excludes Sundays", () => {
+  const now = new Date("2026-12-14T17:00:00.000Z");
+  assert.equal(firstBookableDate(now), "2026-12-21");
+  assert.equal(isBookableDate("2026-12-21", now), true);
+  assert.equal(isBookableDate("2027-01-03", now), false);
+  assert.equal(isBookableDate("2026-02-31", now), false);
+  assert.equal(isBookableDate("2026-12-19", now), false);
+  assert.equal(isSunday("2026-12-20"), true);
+});
+
+test("available slots are every two hours from 06:00 through 18:00", () => {
+  assert.deepEqual(SLOT_TIMES, [
+    "06:00", "08:00", "10:00", "12:00", "14:00", "16:00", "18:00",
+  ]);
+});
+
+test("compliance excludes pending appointments from provider and overall percentages", () => {
+  const report = getComplianceReport(
+    [
+      { providerId: "p1", date: "2026-12-21", time: "08:00", status: "completed" },
+      { providerId: "p1", date: "2026-12-22", time: "08:00", status: "not_completed" },
+      { providerId: "p1", date: "2026-12-23", time: "08:00", status: "pending" },
+    ],
+    [{ id: "p1", username: "ana", company: "Empresa" }],
+    "2026-12-21",
+    "2026-12-23",
+    new Set(),
+  );
+  assert.equal(report.rows[0].percentage, 50);
+  assert.equal(report.rows[0].pending, 1);
+  assert.equal(report.totals.percentage, 50);
+  assert.equal(report.totals.appointments, 3);
+});
+
+test("date addition operates on calendar dates", () => {
+  assert.equal(addDays("2026-12-28", 7), "2027-01-04");
+});

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <link rel="icon" href="data:,">
+  <title>Agenda Vehicular Prove</title>
+  <link rel="stylesheet" href="../styles.css">
+  <script type="module" src="../app.js"></script>
+</head>
+<body data-page="providers">
+  <header class="topbar"><div class="topbar-inner"><a class="brand" href="../">AGENDA <span>VEHICULAR</span></a><nav class="nav"><a href="../agenda/">Agenda</a><a href="../admin/">Admin</a></nav></div></header>
+  <main class="shell">
+    <section class="hero"><p class="eyebrow">Proveedores · Hora de Colombia</p><h1>Agenda Vehicular Prove</h1><p class="muted">Inicia sesión con la cuenta que te entregó Admin y registra tu próxima llegada.</p></section>
+    <section id="token-panel" class="card token-card"></section>
+    <section id="provider-login-panel" class="card stack">
+      <h2>Iniciar sesión</h2>
+      <form id="provider-login" class="form-grid"><div><label for="provider-username">Nombre de usuario</label><input id="provider-username" autocomplete="username" required maxlength="60"></div><div><label for="provider-password">Contraseña</label><input id="provider-password" type="password" autocomplete="current-password" required></div><button class="button primary">Entrar</button><p id="provider-login-status" class="status" role="status"></p></form>
+    </section>
+    <section id="provider-panel" class="hidden stack">
+      <div class="card row"><div class="grow"><h2 id="provider-greeting"></h2><p id="provider-company" class="muted"></p></div><button id="provider-logout" class="button secondary" type="button">Cerrar sesión</button></div>
+      <section class="card stack">
+        <h2>Agendar una llegada</h2>
+        <p class="muted">Fechas desde dentro de 7 días; no se permiten domingos. Horarios cada dos horas, de 6:00 a. m. a 6:00 p. m. Cada horario solo puede reservarse una vez.</p>
+        <form id="booking-form" class="form-grid">
+          <div class="row"><div><label for="booking-date">Día de llegada</label><input id="booking-date" type="date" required></div><div><label for="booking-time">Hora de llegada</label><select id="booking-time" required><option value="">Selecciona fecha primero</option></select></div></div>
+          <div><label for="booking-order">Orden de compra</label><input id="booking-order" required maxlength="100" autocomplete="off"></div>
+          <button class="button primary">Guardar reserva</button><p id="booking-status" class="status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+      <section class="card"><h2>Mis próximas llegadas</h2><div id="provider-appointments" class="list"></div></section>
+    </section>
+  </main>
+  <footer>Tu contraseña se guarda como hash. El PAT de GitHub es otra clave independiente y da acceso a los datos del repositorio.</footer>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <link rel="icon" href="data:,">
+  <title>Admin · Agenda Vehicular</title>
+  <link rel="stylesheet" href="../styles.css">
+  <script type="module" src="../app.js"></script>
+</head>
+<body data-page="admin">
+  <header class="topbar"><div class="topbar-inner"><a class="brand" href="../">AGENDA <span>VEHICULAR</span></a><nav class="nav"><a href="../agenda/">Agenda</a><a href="../proveedores/">Proveedores</a></nav></div></header>
+  <main class="shell">
+    <section class="hero"><p class="eyebrow">Administración</p><h1>Admin</h1><p class="muted">Crea cuentas de proveedores, consulta informes y administra el historial.</p></section>
+    <section id="token-panel" class="card token-card"></section>
+    <section id="admin-panel" class="hidden stack">
+      <section class="card stack">
+        <h2>Crear proveedor</h2>
+        <form id="provider-create" class="form-grid">
+          <div class="row"><div><label for="new-username">Nombre de usuario</label><input id="new-username" required maxlength="60" autocomplete="off"></div><div><label for="new-company">Empresa</label><input id="new-company" required maxlength="100"></div></div>
+          <div><label for="new-password">Contraseña inicial</label><input id="new-password" type="password" required minlength="10" autocomplete="new-password"><small class="muted">Mínimo 10 caracteres. Se guarda como hash, no en texto legible.</small></div>
+          <div><label for="new-fields">Campos adicionales (uno por línea, formato nombre=valor)</label><textarea id="new-fields" placeholder="Contacto=Ana&#10;Teléfono=3001234567"></textarea></div>
+          <button class="button primary">Crear proveedor</button><p id="admin-create-status" class="status" role="status"></p>
+        </form>
+        <h3>Proveedores registrados</h3><div id="provider-list" class="list"></div>
+      </section>
+      <section class="card stack">
+        <h2>Informe de cumplimiento</h2>
+        <form id="report-form" class="form-grid no-print">
+          <div class="row"><div><label for="report-from">Desde</label><input id="report-from" type="date" required></div><div><label for="report-to">Hasta</label><input id="report-to" type="date" required></div></div>
+          <div><label for="report-providers">Proveedores (deja sin seleccionar para incluir todos)</label><select id="report-providers" multiple size="5"></select></div>
+          <button class="button primary">Generar informe</button>
+        </form>
+        <div class="row no-print"><button id="report-print" class="button secondary" type="button">Imprimir / Guardar PDF</button></div>
+        <div id="report-output"></div><p id="report-status" class="status" role="status"></p>
+      </section>
+      <section class="card stack">
+        <h2>Eliminar historial de agendas</h2>
+        <p class="notice">La eliminación es permanente. Las citas de ese rango dejarán de estar disponibles para informes.</p>
+        <form id="delete-history-form" class="form-grid no-print">
+          <div class="row"><div><label for="delete-from">Desde</label><input id="delete-from" type="date" required></div><div><label for="delete-to">Hasta</label><input id="delete-to" type="date" required></div></div>
+          <button class="button danger">Eliminar historial del rango</button><p id="delete-status" class="status" role="status"></p>
+        </form>
+      </section>
+    </section>
+  </main>
+  <footer>Los datos de proveedores y agendas se guardan en el repositorio privado BUGALAGRANDE.</footer>
+</body>
+</html>

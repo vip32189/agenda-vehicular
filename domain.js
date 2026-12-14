@@ -1,0 +1,99 @@
+export const TIME_ZONE = "America/Bogota";
+export const SLOT_TIMES = Array.from({ length: 7 }, (_, index) =>
+  `${String(6 + index * 2).padStart(2, "0")}:00`,
+);
+
+export function bogotaDate(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+export function addDays(dateString, days) {
+  const date = new Date(`${dateString}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+export function isSunday(dateString) {
+  return new Date(`${dateString}T00:00:00Z`).getUTCDay() === 0;
+}
+
+function isValidDateString(dateString) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) return false;
+  const date = new Date(`${dateString}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === dateString;
+}
+
+export function firstBookableDate(now = new Date()) {
+  return addDays(bogotaDate(now), 7);
+}
+
+export function isBookableDate(dateString, now = new Date()) {
+  return isValidDateString(dateString)
+    && dateString >= firstBookableDate(now)
+    && !isSunday(dateString);
+}
+
+export function sortAppointments(appointments) {
+  return [...appointments].sort((a, b) =>
+    a.date.localeCompare(b.date) || a.time.localeCompare(b.time),
+  );
+}
+
+export function getComplianceReport(appointments, providers, from, to, providerIds) {
+  const providerMap = new Map(providers.map((provider) => [provider.id, provider]));
+  const selected = appointments.filter((appointment) =>
+    appointment.date >= from
+    && appointment.date <= to
+    && (!providerIds.size || providerIds.has(appointment.providerId)),
+  );
+  const rows = [...new Set(selected.map((appointment) => appointment.providerId))]
+    .map((providerId) => {
+      const providerAppointments = selected.filter((item) => item.providerId === providerId);
+      const evaluated = providerAppointments.filter((item) => item.status !== "pending");
+      const completed = evaluated.filter((item) => item.status === "completed").length;
+      const notCompleted = evaluated.length - completed;
+      return {
+        provider: providerMap.get(providerId) ?? {
+          id: providerId,
+          username: providerAppointments[0]?.providerUsername ?? "Proveedor eliminado",
+          company: providerAppointments[0]?.company ?? "",
+          fields: providerAppointments[0]?.providerFields ?? [],
+        },
+        total: providerAppointments.length,
+        completed,
+        notCompleted,
+        pending: providerAppointments.length - evaluated.length,
+        percentage: evaluated.length ? (completed / evaluated.length) * 100 : null,
+        appointments: sortAppointments(providerAppointments),
+      };
+    })
+    .sort((a, b) => a.provider.company.localeCompare(b.provider.company)
+      || a.provider.username.localeCompare(b.provider.username));
+  const totalCompleted = rows.reduce((total, row) => total + row.completed, 0);
+  const totalNotCompleted = rows.reduce((total, row) => total + row.notCompleted, 0);
+  const totalPending = rows.reduce((total, row) => total + row.pending, 0);
+  const evaluatedTotal = totalCompleted + totalNotCompleted;
+  return {
+    from,
+    to,
+    rows,
+    totals: {
+      appointments: totalCompleted + totalNotCompleted + totalPending,
+      completed: totalCompleted,
+      notCompleted: totalNotCompleted,
+      pending: totalPending,
+      percentage: evaluatedTotal ? (totalCompleted / evaluatedTotal) * 100 : null,
+    },
+  };
+}
+
+export function formatPercentage(value) {
+  return value === null ? "Sin datos evaluados" : `${value.toFixed(1)}%`;
+}

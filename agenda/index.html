@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <link rel="icon" href="data:,">
+  <title>Agenda Vehicular · Llegadas</title>
+  <link rel="stylesheet" href="../styles.css">
+  <script type="module" src="../app.js"></script>
+</head>
+<body data-page="agenda">
+  <header class="topbar"><div class="topbar-inner"><a class="brand" href="../">AGENDA <span>VEHICULAR</span></a><nav class="nav"><a href="../proveedores/">Proveedores</a><a href="../admin/">Admin</a></nav></div></header>
+  <main class="shell">
+    <section class="hero"><p class="eyebrow">Llegadas programadas · Hora de Colombia</p><h1>Agenda Vehicular</h1><p class="muted">Consulta las próximas llegadas y registra el resultado cuando corresponda.</p></section>
+    <section id="token-panel" class="card token-card"></section>
+    <section id="agenda-gate" class="card stack">
+      <h2>Acceso al personal</h2><p class="muted">Escribe la clave de acceso para abrir la agenda.</p>
+      <form id="agenda-login" class="form-grid"><div><label for="agenda-passcode">Clave</label><input id="agenda-passcode" type="password" autocomplete="current-password" required></div><button class="button primary">Entrar</button><p id="agenda-login-status" class="status" role="status"></p></form>
+    </section>
+    <section id="agenda-panel" class="hidden stack">
+      <div class="row no-print"><h2 class="grow">Llegadas por evaluar</h2><button id="agenda-refresh" class="button secondary" type="button">Actualizar</button><button id="agenda-lock" class="button secondary" type="button">Cerrar sesión</button></div>
+      <div id="agenda-list" class="list"></div>
+      <section class="card"><h2>Historial evaluado</h2><p class="muted">Las llegadas enviadas dejan de aparecer en la lista pendiente. El historial se conserva para informes y puede eliminarse desde Admin.</p><div id="agenda-history" class="list"></div></section>
+      <p id="agenda-status" class="status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <footer>Los cambios se guardan en el repositorio privado BUGALAGRANDE.</footer>
+</body>
+</html>

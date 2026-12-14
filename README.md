@@ -1,2 +1,25 @@
-# agenda-vehicular
-Sitio GitHub Pages para Agenda Vehicular, reservas de proveedores y administración.
+# Agenda Vehicular
+
+Sitio público con tres vistas: `/agenda/`, `/proveedores/` y `/admin/`. Los datos viven en el repositorio privado `vip32189/BUGALAGRANDE`; GitHub Pages publica solo el código estático del sitio.
+
+## Publicar
+
+El workflow de GitHub Actions despliega el contenido de `main` a GitHub Pages. En Settings → Pages, selecciona **GitHub Actions** como fuente si aún no está configurada.
+
+## PAT usado por las páginas
+
+Cada dispositivo autorizado pega el fine-grained PAT en el panel de conexión. Debe estar limitado a `vip32189/BUGALAGRANDE` y tener **Contents: Read and write**. La página lo guarda en `localStorage` del navegador; no se incluye en el repositorio ni se envía en el código HTML/JavaScript. Usa “Quitar PAT de este navegador” para borrarlo del dispositivo.
+
+**Importante:** cualquier persona que obtenga este PAT puede leer, modificar o borrar todo el repositorio privado, crear usuarios y borrar citas desde Admin. El inicio de sesión de proveedor y la clave sencilla de Agenda no limitan los permisos del PAT. El PAT guardado también puede ser accesible para otras personas que usen el mismo perfil del navegador o para código malicioso que se ejecute en el sitio. Solo entrégalo a personas de confianza y revócalo si deja de ser necesario.
+
+Las contraseñas de proveedores se guardan como hashes PBKDF2; sin embargo, el acceso a GitHub se concede mediante el PAT compartido, no mediante las cuentas de proveedores.
+
+## Desarrollo local
+
+Sirve esta carpeta con un servidor HTTP local (los módulos ES y Web Crypto requieren un origen seguro o localhost), por ejemplo:
+
+```sh
+python3 -m http.server 8000
+```
+
+Abre `http://localhost:8000/`. Las pruebas de reglas de fechas y porcentajes se ejecutan con `npm test`.
