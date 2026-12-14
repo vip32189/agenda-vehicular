@@ -15,8 +15,8 @@ button { cursor: pointer; }
 .shell { max-width: 1080px; margin: 0 auto; padding: 24px; }
 .topbar { background: #102a43; color: white; }
 .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; max-width: 1080px; margin: auto; padding: 16px 24px; }
-.brand { color: white; font-size: 1.1rem; font-weight: 800; text-decoration: none; letter-spacing: .02em; }
-.brand span { color: #62d6c5; }
+.brand { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 8px; background: white; text-decoration: none; }
+.brand img { display: block; width: auto; height: 58px; }
 .nav { display: flex; flex-wrap: wrap; gap: 12px; }
 .nav a { color: white; text-decoration: none; font-size: .92rem; }
 .nav a:hover { text-decoration: underline; }
