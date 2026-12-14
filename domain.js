@@ -67,6 +67,15 @@ export function isAppointmentDue(appointment, now = new Date()) {
   return `${appointment.date}T${appointment.time}` <= currentDateTime;
 }
 
+export function formatTime12Hour(time) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+  if (!match) return time;
+  const hours = Number(match[1]);
+  const displayHour = hours % 12 || 12;
+  const period = hours < 12 ? "a. m." : "p. m.";
+  return `${displayHour}:${match[2]} ${period}`;
+}
+
 export function sortAppointments(appointments) {
   return [...appointments].sort((a, b) =>
     a.date.localeCompare(b.date) || a.time.localeCompare(b.time),

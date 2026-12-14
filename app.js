@@ -3,6 +3,7 @@ import {
   addDays,
   bogotaDate,
   firstBookableDate,
+  formatTime12Hour,
   formatPercentage,
   getComplianceReport,
   isAppointmentDue,
@@ -385,7 +386,7 @@ function formatDate(dateString) {
 }
 
 function formatDateTime(dateString, time) {
-  return `${formatDate(dateString)} · ${time}`;
+  return `${formatDate(dateString)} · ${formatTime12Hour(time)}`;
 }
 
 function renderCustomFields(fields = []) {
@@ -460,11 +461,14 @@ function renderAgenda() {
     ? arrived.map((appointment) => `
       <details class="item appointment-card">
         <summary class="appointment-summary">
-          <span><b>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
+          <span><b>${escapeHTML(appointment.title || `${appointment.company} · @${appointment.providerUsername}`)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
           <span class="pill">Ya llegó la hora</span>
         </summary>
         <div class="stack">
+          <p><b>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</b></p>
           <p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>
+          ${appointment.title ? `<p><b>Título:</b> ${escapeHTML(appointment.title)}</p>` : ""}
+          ${appointment.description ? `<p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description)}</p>` : ""}
           ${renderCustomFields(appointment.providerFields)}
           <form class="evaluation-form form-grid" data-appointment-id="${escapeHTML(appointment.id)}">
             <div class="inline-choice">
@@ -482,11 +486,14 @@ function renderAgenda() {
     ? pending.map((appointment) => `
       <details class="item appointment-card">
         <summary class="appointment-summary">
-          <span><b>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
+          <span><b>${escapeHTML(appointment.title || `${appointment.company} · @${appointment.providerUsername}`)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
           <span class="pill">Pendiente</span>
         </summary>
         <div class="stack">
+          <p><b>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</b></p>
           <p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>
+          ${appointment.title ? `<p><b>Título:</b> ${escapeHTML(appointment.title)}</p>` : ""}
+          ${appointment.description ? `<p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description)}</p>` : ""}
           ${renderCustomFields(appointment.providerFields)}
         </div>
       </details>
@@ -496,11 +503,14 @@ function renderAgenda() {
     ? evaluated.map((appointment) => `
       <details class="item appointment-card">
         <summary class="appointment-summary">
-          <span><b>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
+          <span><b>${escapeHTML(appointment.title || `${appointment.company} · @${appointment.providerUsername}`)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
           <span class="pill">${appointment.status === "completed" ? "Cumplió" : "No cumplió"}</span>
         </summary>
         <div class="stack">
+          <p><b>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</b></p>
           <p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>
+          ${appointment.title ? `<p><b>Título:</b> ${escapeHTML(appointment.title)}</p>` : ""}
+          ${appointment.description ? `<p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description)}</p>` : ""}
           ${renderCustomFields(appointment.providerFields)}
           ${appointment.observations ? `<p class="observation"><b>Observaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}
         </div>
@@ -609,7 +619,7 @@ function renderProviderAppointments(provider) {
   $("provider-appointments").innerHTML = upcoming.length
     ? upcoming.map((appointment) => `
       <article class="item">
-        <div class="item-head"><div><h3>${escapeHTML(formatDateTime(appointment.date, appointment.time))}</h3><p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p></div><span class="pill">${appointment.status === "pending" ? "Agendada" : appointment.status === "completed" ? "Cumplió" : "No cumplió"}</span></div>
+        <div class="item-head"><div><h3>${escapeHTML(appointment.title || formatDateTime(appointment.date, appointment.time))}</h3><p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p><p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>${appointment.description ? `<p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description)}</p>` : ""}</div><span class="pill">${appointment.status === "pending" ? "Agendada" : appointment.status === "completed" ? "Cumplió" : "No cumplió"}</span></div>
       </article>
     `).join("")
     : '<div class="empty">No tienes próximas llegadas agendadas.</div>';
@@ -638,7 +648,7 @@ async function refreshAvailableTimes() {
       return;
     }
     select.add(new Option("Selecciona una hora", ""));
-    available.forEach((time) => select.add(new Option(time, time)));
+    available.forEach((time) => select.add(new Option(formatTime12Hour(time), time)));
   } catch (error) {
     select.add(new Option("No se pudieron cargar horarios", ""));
     setStatus($("booking-status"), error.message, "error");
@@ -660,6 +670,8 @@ async function createBooking(event) {
   const date = $("booking-date").value;
   const time = $("booking-time").value;
   const purchaseOrder = $("booking-order").value.trim();
+  const title = $("booking-title").value.trim();
+  const description = $("booking-description").value.trim();
   if (!isBookableDate(date)) {
     setStatus(status, "Elige una fecha desde dentro de 7 días y que no sea domingo.", "error");
     return;
@@ -682,6 +694,8 @@ async function createBooking(event) {
       company: provider.company,
       providerFields: structuredClone(provider.fields ?? []),
       purchaseOrder,
+      title,
+      description,
       date,
       time,
       status: "pending",
@@ -856,9 +870,9 @@ function renderReport(report) {
           <div class="metric"><b>${row.total}</b><span>Total en el rango</span></div>
         </div>
         <div class="table-wrap">
-          <table><thead><tr><th>Fecha y hora</th><th>Orden de compra</th><th>Resultado</th><th>Observaciones</th></tr></thead>
+          <table><thead><tr><th>Fecha y hora</th><th>Orden de compra</th><th>Título</th><th>Descripción</th><th>Resultado</th><th>Observaciones</th></tr></thead>
             <tbody>${row.appointments.map((appointment) => `
-              <tr><td>${escapeHTML(formatDateTime(appointment.date, appointment.time))}</td><td>${escapeHTML(appointment.purchaseOrder)}</td><td>${escapeHTML(statusLabel(appointment.status))}</td><td>${escapeHTML(appointment.observations || "—")}</td></tr>
+              <tr><td>${escapeHTML(formatDateTime(appointment.date, appointment.time))}</td><td>${escapeHTML(appointment.purchaseOrder)}</td><td>${escapeHTML(appointment.title || "—")}</td><td>${escapeHTML(appointment.description || "—")}</td><td>${escapeHTML(statusLabel(appointment.status))}</td><td>${escapeHTML(appointment.observations || "—")}</td></tr>
             `).join("")}</tbody>
           </table>
         </div>

@@ -4,6 +4,7 @@ import {
   SLOT_TIMES,
   addDays,
   firstBookableDate,
+  formatTime12Hour,
   getComplianceReport,
   isAppointmentDue,
   isBookableDate,
@@ -31,6 +32,14 @@ test("available slots are every two hours from 06:00 through 18:00", () => {
   assert.deepEqual(SLOT_TIMES, [
     "06:00", "08:00", "10:00", "12:00", "14:00", "16:00", "18:00",
   ]);
+});
+
+test("times display in Spanish 12-hour format including noon and midnight", () => {
+  assert.equal(formatTime12Hour("06:00"), "6:00 a. m.");
+  assert.equal(formatTime12Hour("12:00"), "12:00 p. m.");
+  assert.equal(formatTime12Hour("18:00"), "6:00 p. m.");
+  assert.equal(formatTime12Hour("00:00"), "12:00 a. m.");
+  assert.equal(formatTime12Hour("invalid"), "invalid");
 });
 
 test("appointments become evaluable at their scheduled minute in Colombia time", () => {

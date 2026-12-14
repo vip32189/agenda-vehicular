@@ -1,6 +1,8 @@
 # Agenda Vehicular
 
-Sitio público con tres vistas: `/agenda/`, `/proveedores/` y `/admin/`. Los datos viven en el repositorio privado `vip32189/BUGALAGRANDE`; GitHub Pages publica solo el código estático del sitio.
+Sitio público con la agenda en `/` y vistas separadas en `/proveedores/` y `/admin/`. Los datos viven en el repositorio privado `vip32189/BUGALAGRANDE`; GitHub Pages publica solo el código estático del sitio.
+
+Las reservas muestran horas en formato de 12 horas en todas las vistas. Los proveedores pueden incluir un título y una descripción opcionales; ambos aparecen en la agenda, en sus próximas llegadas y en los informes.
 
 ## Publicar
 
