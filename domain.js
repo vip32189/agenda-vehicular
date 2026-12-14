@@ -3,6 +3,15 @@ export const SLOT_TIMES = Array.from({ length: 7 }, (_, index) =>
   `${String(6 + index * 2).padStart(2, "0")}:00`,
 );
 
+export function normalizeGitHubToken(value) {
+  const entered = value.trim();
+  const suffix = entered.startsWith("github_pat_")
+    ? entered.slice("github_pat_".length)
+    : entered;
+  if (!suffix) throw new Error("Escribe el resto de la Clave Larga.");
+  return `github_pat_${suffix}`;
+}
+
 export function bogotaDate(date = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: TIME_ZONE,

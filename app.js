@@ -6,6 +6,7 @@ import {
   formatPercentage,
   getComplianceReport,
   isBookableDate,
+  normalizeGitHubToken,
   sortAppointments,
 } from "./domain.js";
 
@@ -103,20 +104,21 @@ function clearProviderSession() {
 function tokenPanelMarkup() {
   const saved = Boolean(token);
   return `
-    <h2>Conexión con GitHub</h2>
-    <p class="notice">El PAT se guarda en este navegador para que no tengas que pegarlo de nuevo. Cualquiera que use este dispositivo o ejecute código malicioso en esta página podría obtenerlo. Quien tenga el PAT puede leer, modificar o borrar todo el repositorio BUGALAGRANDE, crear usuarios y borrar historial desde Admin. Las claves de proveedor y de Agenda no limitan esos permisos. No lo compartas fuera del grupo autorizado.</p>
     <form id="pat-form" class="form-grid">
       <div>
-        <label for="pat-input">${saved ? "Cambiar el PAT guardado" : "PAT de GitHub con acceso de Contents: Read and write a vip32189/BUGALAGRANDE"}</label>
-        <input id="pat-input" type="password" autocomplete="current-password" spellcheck="false" placeholder="github_pat_…" ${saved ? "" : "required"}>
+        <label for="pat-input">${saved ? "Cambiar Clave Larga" : "Clave Larga"}</label>
+        <div class="token-entry">
+          <span class="token-prefix" aria-hidden="true">github_pat_</span>
+          <input id="pat-input" type="password" autocomplete="current-password" spellcheck="false" placeholder="Escribe el resto de la clave" ${saved ? "" : "required"} aria-describedby="token-prefix-help">
+        </div>
+        <span id="token-prefix-help" class="muted small">El prefijo <code>github_pat_</code> se agrega automáticamente.</span>
       </div>
       <div class="token-row">
-        <button id="pat-save" class="button primary" type="submit">${saved ? "Actualizar PAT" : "Conectar y recordar en este navegador"}</button>
-        ${saved ? '<button id="pat-clear" class="button secondary" type="button">Quitar PAT de este navegador</button><span class="pill">PAT guardado en este navegador</span>' : ""}
+        <button id="pat-save" class="button primary" type="submit">${saved ? "Guardar Clave Larga" : "Guardar Clave Larga en este navegador"}</button>
+        ${saved ? '<button id="pat-clear" class="button secondary" type="button">Quitar Clave Larga de este navegador</button><span class="pill">Clave Larga guardada</span>' : ""}
       </div>
       <p id="pat-status" class="status" role="status" aria-live="polite"></p>
     </form>
-    <details><summary>¿Qué permiso necesita?</summary><p>Crea un fine-grained PAT limitado al repositorio privado <code>vip32189/BUGALAGRANDE</code>, con permiso <b>Contents: Read and write</b>. El PAT no debe pegarse en el código ni enviarse por chat. Quita el PAT de este navegador cuando dejes de usar este dispositivo.</p></details>
   `;
 }
 
@@ -130,11 +132,13 @@ function renderTokenPanel() {
 
 async function saveTokenFromForm(event) {
   event.preventDefault();
-  const candidate = $("pat-input").value.trim();
   const status = $("pat-status");
   const button = $("pat-save");
-  if (!candidate && token) {
-    setStatus(status, "Escribe el nuevo PAT antes de actualizarlo.", "error");
+  let candidate;
+  try {
+    candidate = normalizeGitHubToken($("pat-input").value);
+  } catch (error) {
+    setStatus(status, error.message, "error");
     return;
   }
   button.disabled = true;
@@ -144,7 +148,7 @@ async function saveTokenFromForm(event) {
     localStorage.setItem(TOKEN_KEY, candidate);
     token = candidate;
     renderTokenPanel();
-    setStatus($("pat-status"), "PAT guardado en este navegador y conectado a BUGALAGRANDE.", "success");
+    setStatus($("pat-status"), "Clave Larga guardada en este navegador.", "success");
     await initializePage();
   } catch (error) {
     setStatus(status, error.message, "error");
@@ -163,7 +167,7 @@ function clearSavedToken() {
     if (page === "admin") $("admin-panel")?.classList.add("hidden");
     setStatus($("pat-status"), "PAT quitado de este navegador.", "success");
   } catch {
-    setStatus($("pat-status"), "No se pudo quitar el PAT. Revisa la configuración de almacenamiento del navegador.", "error");
+    setStatus($("pat-status"), "No se pudo quitar la Clave Larga. Revisa la configuración de almacenamiento del navegador.", "error");
   }
 }
 

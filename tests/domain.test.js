@@ -7,7 +7,14 @@ import {
   getComplianceReport,
   isBookableDate,
   isSunday,
+  normalizeGitHubToken,
 } from "../domain.js";
+
+test("the system adds the GitHub token prefix to the entered suffix", () => {
+  assert.equal(normalizeGitHubToken("  a1b2c3  "), "github_pat_a1b2c3");
+  assert.equal(normalizeGitHubToken("github_pat_a1b2c3"), "github_pat_a1b2c3");
+  assert.throws(() => normalizeGitHubToken("  "), /resto de la Clave Larga/);
+});
 
 test("booking starts seven Colombia calendar days ahead and excludes Sundays", () => {
   const now = new Date("2026-12-14T17:00:00.000Z");
