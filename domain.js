@@ -49,6 +49,24 @@ export function isBookableDate(dateString, now = new Date()) {
     && !isSunday(dateString);
 }
 
+export function isAppointmentDue(appointment, now = new Date()) {
+  if (!isValidDateString(appointment.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(appointment.time)) {
+    return false;
+  }
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  const currentDateTime = `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`;
+  return `${appointment.date}T${appointment.time}` <= currentDateTime;
+}
+
 export function sortAppointments(appointments) {
   return [...appointments].sort((a, b) =>
     a.date.localeCompare(b.date) || a.time.localeCompare(b.time),

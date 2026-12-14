@@ -5,6 +5,7 @@ import {
   firstBookableDate,
   formatPercentage,
   getComplianceReport,
+  isAppointmentDue,
   isBookableDate,
   normalizeGitHubToken,
   sortAppointments,
@@ -447,40 +448,62 @@ async function initializeAgenda() {
 }
 
 function renderAgenda() {
-  const pending = appointments.filter((appointment) => appointment.status === "pending");
+  const pending = appointments.filter((appointment) =>
+    appointment.status === "pending" && !isAppointmentDue(appointment),
+  );
+  const arrived = appointments.filter((appointment) =>
+    appointment.status === "pending" && isAppointmentDue(appointment),
+  );
   const evaluated = appointments.filter((appointment) => appointment.status !== "pending");
-  $("agenda-list").innerHTML = pending.length
-    ? pending.map((appointment) => `
-      <article class="item">
-        <div class="item-head">
-          <div>
-            <h3>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</h3>
-            <p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p>
-            <p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>
-            ${renderCustomFields(appointment.providerFields)}
-          </div>
-          <span class="pill">Pendiente de evaluar</span>
+  $("agenda-arrived").innerHTML = arrived.length
+    ? arrived.map((appointment) => `
+      <details class="item appointment-card">
+        <summary class="appointment-summary">
+          <span><b>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
+          <span class="pill">Ya llegó la hora</span>
+        </summary>
+        <div class="stack">
+          <p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>
+          ${renderCustomFields(appointment.providerFields)}
+          <form class="evaluation-form form-grid" data-appointment-id="${escapeHTML(appointment.id)}">
+            <div class="inline-choice">
+              <label><input type="radio" name="result" value="completed" required> Cumplió</label>
+              <label><input type="radio" name="result" value="not_completed" required> No cumplió</label>
+            </div>
+            <div><label for="obs-${escapeHTML(appointment.id)}">Observaciones</label><textarea id="obs-${escapeHTML(appointment.id)}" name="observations" maxlength="1500" placeholder="Escribe observaciones si hace falta"></textarea></div>
+            <button class="button primary">Enviar evaluación</button>
+          </form>
         </div>
-        <form class="evaluation-form form-grid" data-appointment-id="${escapeHTML(appointment.id)}">
-          <div class="inline-choice">
-            <label><input type="radio" name="result" value="completed" required> Cumplió</label>
-            <label><input type="radio" name="result" value="not_completed" required> No cumplió</label>
-          </div>
-          <div><label for="obs-${escapeHTML(appointment.id)}">Observaciones</label><textarea id="obs-${escapeHTML(appointment.id)}" name="observations" maxlength="1500" placeholder="Escribe observaciones si hace falta"></textarea></div>
-          <button class="button primary">Enviar evaluación</button>
-        </form>
-      </article>
+      </details>
     `).join("")
-    : '<div class="empty">No hay llegadas pendientes de evaluar.</div>';
+    : '<div class="empty">No hay llegadas que hayan alcanzado su fecha y hora.</div>';
+  $("agenda-pending").innerHTML = pending.length
+    ? pending.map((appointment) => `
+      <details class="item appointment-card">
+        <summary class="appointment-summary">
+          <span><b>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
+          <span class="pill">Pendiente</span>
+        </summary>
+        <div class="stack">
+          <p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>
+          ${renderCustomFields(appointment.providerFields)}
+        </div>
+      </details>
+    `).join("")
+    : '<div class="empty">No hay llegadas futuras pendientes.</div>';
   $("agenda-history").innerHTML = evaluated.length
     ? evaluated.map((appointment) => `
-      <article class="item">
-        <div class="item-head">
-          <div><h3>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</h3><p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p><p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p></div>
+      <details class="item appointment-card">
+        <summary class="appointment-summary">
+          <span><b>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
           <span class="pill">${appointment.status === "completed" ? "Cumplió" : "No cumplió"}</span>
+        </summary>
+        <div class="stack">
+          <p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>
+          ${renderCustomFields(appointment.providerFields)}
+          ${appointment.observations ? `<p class="observation"><b>Observaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}
         </div>
-        ${appointment.observations ? `<p class="observation"><b>Observaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}
-      </article>
+      </details>
     `).join("")
     : '<div class="empty">Todavía no hay citas evaluadas.</div>';
 }
@@ -504,6 +527,9 @@ async function submitEvaluation(event) {
     await updateJsonFile(APPOINTMENTS_PATH, (data) => {
       const appointment = data.appointments.find((item) => item.id === appointmentId);
       if (!appointment || appointment.status !== "pending") throw new AppointmentChangedError();
+      if (!isAppointmentDue(appointment)) {
+        throw new Error("Esta llegada todavía no alcanzó su fecha y hora.");
+      }
       appointment.status = result;
       appointment.observations = observations;
       appointment.evaluatedAt = new Date().toISOString();
@@ -932,7 +958,7 @@ function bindPageEvents() {
       setStatus($("agenda-login-status"), "");
       initializeAgenda();
     });
-    $("agenda-list").addEventListener("submit", submitEvaluation);
+    $("agenda-arrived").addEventListener("submit", submitEvaluation);
     $("agenda-refresh").addEventListener("click", async () => {
       try {
         appointments = sortAppointments(await readAppointments());

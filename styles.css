@@ -60,6 +60,10 @@ textarea { min-height: 92px; resize: vertical; }
 .list { display: grid; gap: 12px; }
 .item { display: grid; gap: 12px; border: 1px solid #dfe6eb; border-radius: 10px; padding: 15px; background: #fff; }
 .item-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.appointment-summary { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; cursor: pointer; list-style: none; }
+.appointment-summary::-webkit-details-marker { display: none; }
+.appointment-summary > span:first-child { display: grid; gap: 6px; }
+.appointment-card[open] .appointment-summary { padding-bottom: 12px; border-bottom: 1px solid #dfe6eb; }
 .meta { color: #526170; font-size: .92rem; }
 .observation { white-space: pre-wrap; overflow-wrap: anywhere; }
 .field-list { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -89,6 +93,7 @@ footer { padding: 24px; text-align: center; color: #637280; font-size: .85rem; }
   .topbar-inner { align-items: flex-start; flex-direction: column; padding: 14px 18px; }
   .token-row { align-items: stretch; flex-direction: column; }
   .item-head { flex-direction: column; }
+  .appointment-summary { flex-direction: column; }
 }
 
 @media print {

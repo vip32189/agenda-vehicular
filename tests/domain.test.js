@@ -5,6 +5,7 @@ import {
   addDays,
   firstBookableDate,
   getComplianceReport,
+  isAppointmentDue,
   isBookableDate,
   isSunday,
   normalizeGitHubToken,
@@ -30,6 +31,15 @@ test("available slots are every two hours from 06:00 through 18:00", () => {
   assert.deepEqual(SLOT_TIMES, [
     "06:00", "08:00", "10:00", "12:00", "14:00", "16:00", "18:00",
   ]);
+});
+
+test("appointments become evaluable at their scheduled minute in Colombia time", () => {
+  const appointment = { date: "2026-12-21", time: "12:00" };
+  assert.equal(isAppointmentDue(appointment, new Date("2026-12-21T16:59:59.999Z")), false);
+  assert.equal(isAppointmentDue(appointment, new Date("2026-12-21T17:00:00.000Z")), true);
+  assert.equal(isAppointmentDue(appointment, new Date("2026-12-21T17:00:00.001Z")), true);
+  assert.equal(isAppointmentDue(appointment, new Date("2026-12-22T04:59:00.000Z")), true);
+  assert.equal(isAppointmentDue({ ...appointment, date: "invalid" }, new Date()), false);
 });
 
 test("compliance excludes pending appointments from provider and overall percentages", () => {
