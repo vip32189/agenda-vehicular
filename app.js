@@ -11,6 +11,7 @@ import {
   normalizeGitHubToken,
   sortAppointments,
 } from "./domain.js";
+// Bump this URL version when changing the exporter; browsers cache imported modules separately from app.js.
 import { createReportXlsx } from "./xlsx-export.js?v=2";
 
 const OWNER = "vip32189";
@@ -323,6 +324,7 @@ async function compressProviderImage(file) {
 
 async function getProviderImageDataUrl(path) {
   if (!path) return "";
+  // Reuse the authenticated image request across the agenda and report without exposing private image URLs.
   if (!providerImageCache.has(path)) {
     const request = (async () => {
       const encodedPath = path.split("/").map(encodeURIComponent).join("/");
@@ -1143,6 +1145,7 @@ function complianceProgress(value, label) {
 }
 
 function renderPieChart(values, title) {
+  // These colors and categories are shared by both provider-level and overall charts.
   const categories = [
     { key: "completed", label: "Cumplidas", color: "#23834b" },
     { key: "notCompleted", label: "No cumplidas", color: "#c33b36" },
@@ -1223,6 +1226,7 @@ function renderProviderBarChart(rows) {
 async function renderReport(report) {
   const { totals } = report;
   const providerImages = new Map();
+  // Images are optional; an unavailable image must not prevent the report from being generated.
   await Promise.all(report.rows.map(async (row) => {
     if (!row.provider.imagePath) return;
     if (!providerImages.has(row.provider.imagePath)) {

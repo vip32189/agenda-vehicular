@@ -49,6 +49,7 @@ export function isBookableDate(dateString, now = new Date()) {
     && !isSunday(dateString);
 }
 
+// Compare the appointment with the current time in Colombia, regardless of the browser's timezone.
 export function isAppointmentDue(appointment, now = new Date()) {
   if (!isValidDateString(appointment.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(appointment.time)) {
     return false;
@@ -89,6 +90,7 @@ export function getComplianceReport(appointments, providers, from, to, providerI
     && appointment.date <= to
     && (!providerIds.size || providerIds.has(appointment.providerId)),
   );
+  // Keep selected providers with no matching appointments so reports can show that they have no evaluated data.
   const includedProviderIds = new Set([
     ...selected.map((appointment) => appointment.providerId),
     ...providers
@@ -98,6 +100,7 @@ export function getComplianceReport(appointments, providers, from, to, providerI
   const rows = [...includedProviderIds]
     .map((providerId) => {
       const providerAppointments = selected.filter((item) => item.providerId === providerId);
+      // Pending appointments are not failures and must not affect the compliance percentage.
       const evaluated = providerAppointments.filter((item) => item.status !== "pending");
       const completed = evaluated.filter((item) => item.status === "completed").length;
       const notCompleted = evaluated.length - completed;

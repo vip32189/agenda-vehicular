@@ -1,5 +1,6 @@
 const encoder = new TextEncoder();
 
+// Excel workbooks are ZIP files containing XML; build the small package directly to avoid runtime dependencies.
 function xmlEscape(value) {
   return String(value ?? "")
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
@@ -31,6 +32,7 @@ function worksheetXml(rows) {
     if (typeof value === "number" && Number.isFinite(value)) {
       return `<c r="${ref}"><v>${value}</v></c>`;
     }
+    // Inline strings keep the workbook self-contained without a sharedStrings.xml file.
     const text = String(value ?? "");
     const preserve = text !== text.trim() ? ' xml:space="preserve"' : "";
     return `<c r="${ref}" t="inlineStr"><is><t${preserve}>${xmlEscape(text)}</t></is></c>`;
@@ -69,6 +71,7 @@ function joinBytes(parts) {
 }
 
 function zipStored(files) {
+  // Write each XLSX entry and its central-directory record with ZIP's uncompressed storage mode.
   const localParts = [];
   const centralParts = [];
   let localOffset = 0;
@@ -128,6 +131,7 @@ function zipStored(files) {
 }
 
 function reportRows(report) {
+  // Keep evaluated percentages numeric; explicitly label providers with no evaluated appointments.
   const summary = [
     ["Empresa", "Usuario", "Citas totales", "Cumplidas", "No cumplidas", "Pendientes", "Cumplimiento evaluado (%)"],
     ["TOTAL GENERAL", "", report.totals.appointments, report.totals.completed, report.totals.notCompleted, report.totals.pending, report.totals.percentage ?? "Sin datos evaluados"],
