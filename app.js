@@ -127,8 +127,14 @@ function tokenPanelMarkup() {
 function renderTokenPanel() {
   const root = $("token-panel");
   if (!root) return;
+  const shouldHide = tokenValidated || (Boolean(token) && !tokenCheckComplete);
+  if (shouldHide) {
+    root.replaceChildren();
+    root.classList.add("hidden");
+    return;
+  }
   root.innerHTML = tokenPanelMarkup();
-  root.classList.toggle("hidden", tokenValidated || (Boolean(token) && !tokenCheckComplete));
+  root.classList.remove("hidden");
   $("pat-form").addEventListener("submit", saveTokenFromForm);
   $("pat-clear")?.addEventListener("click", clearSavedToken);
 }
