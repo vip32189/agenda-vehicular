@@ -6,6 +6,8 @@ Las reservas muestran horas en formato de 12 horas en todas las vistas. Los prov
 
 Admin permite cargar imágenes JPG, PNG o WebP al crear proveedores o reemplazarlas después. Se convierten a WebP de hasta 2 MB, se guardan en `provider-images/` dentro del repositorio privado y aparecen suavemente difuminadas como fondo de las citas de Agenda. El informe impreso oculta las herramientas de creación de proveedores y eliminación del historial.
 
+El informe de cumplimiento muestra el porcentaje evaluado con una barra de color, gráficos de citas totales/cumplidas y distribución de estados por proveedor y general, además de las imágenes disponibles. Se puede imprimir o guardar como PDF, o descargar como libro `.xlsx` con hojas de resumen y citas.
+
 ## Publicar
 
 El workflow de GitHub Actions despliega el contenido de `main` a GitHub Pages. En Settings → Pages, selecciona **GitHub Actions** como fuente si aún no está configurada.

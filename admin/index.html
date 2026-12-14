@@ -7,7 +7,7 @@
   <link rel="icon" href="data:,">
   <title>Admin · Agenda Vehicular</title>
   <link rel="stylesheet" href="../styles.css">
-  <script type="module" src="../app.js?v=9"></script>
+  <script type="module" src="../app.js?v=10"></script>
 </head>
 <body data-page="admin">
   <header class="topbar"><div class="topbar-inner"><span class="brand">AGENDA <span>VEHICULAR</span></span></div></header>
@@ -45,9 +45,9 @@
         <form id="report-form" class="form-grid no-print">
           <div class="row"><div><label for="report-from">Desde</label><input id="report-from" type="date" required></div><div><label for="report-to">Hasta</label><input id="report-to" type="date" required></div></div>
           <div class="stack"><label for="report-providers">Proveedores</label><select id="report-providers" multiple size="5"></select><button id="report-select-all" class="button secondary" type="button">Seleccionar todos</button></div>
-          <button class="button primary">Generar informe</button>
+          <button id="report-generate" class="button primary">Generar informe</button>
         </form>
-        <div class="row no-print"><button id="report-print" class="button secondary" type="button">Imprimir / Guardar PDF</button></div>
+        <div class="row no-print"><button id="report-print" class="button secondary" type="button" disabled>Imprimir / Guardar PDF</button><button id="report-xlsx" class="button secondary" type="button" disabled>Descargar Excel (.xlsx)</button></div>
         <div id="report-output"></div><p id="report-status" class="status no-print" role="status"></p>
       </section>
       <section class="card stack no-print">

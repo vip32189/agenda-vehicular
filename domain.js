@@ -89,7 +89,13 @@ export function getComplianceReport(appointments, providers, from, to, providerI
     && appointment.date <= to
     && (!providerIds.size || providerIds.has(appointment.providerId)),
   );
-  const rows = [...new Set(selected.map((appointment) => appointment.providerId))]
+  const includedProviderIds = new Set([
+    ...selected.map((appointment) => appointment.providerId),
+    ...providers
+      .filter((provider) => !providerIds.size || providerIds.has(provider.id))
+      .map((provider) => provider.id),
+  ]);
+  const rows = [...includedProviderIds]
     .map((providerId) => {
       const providerAppointments = selected.filter((item) => item.providerId === providerId);
       const evaluated = providerAppointments.filter((item) => item.status !== "pending");

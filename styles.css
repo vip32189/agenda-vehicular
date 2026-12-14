@@ -64,8 +64,8 @@ textarea { min-height: 92px; resize: vertical; }
 .appointment-summary::-webkit-details-marker { display: none; }
 .appointment-summary > span:first-child { display: grid; gap: 6px; }
 .appointment-card { position: relative; isolation: isolate; overflow: hidden; }
-.appointment-card::before { content: ""; position: absolute; z-index: 0; inset: -10px; background: var(--appointment-bg) center / cover no-repeat; filter: blur(9px); opacity: .2; pointer-events: none; }
-.appointment-card > .appointment-summary, .appointment-card > .stack { position: relative; z-index: 1; }
+.appointment-card::before { content: ""; position: absolute; z-index: 0; inset: -8px; background: var(--appointment-bg) center / cover no-repeat; filter: blur(5px); opacity: .17; pointer-events: none; }
+.appointment-card > .appointment-summary, .appointment-card > .stack { position: relative; z-index: 1; text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff, 0 1px 3px #fff; }
 .appointment-card[open] .appointment-summary { padding-bottom: 12px; border-bottom: 1px solid #dfe6eb; }
 .meta { color: #526170; font-size: .92rem; }
 .observation { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -79,6 +79,31 @@ textarea { min-height: 92px; resize: vertical; }
 .metric b { display: block; font-size: 1.35rem; }
 .metric span { color: #5d6b79; font-size: .85rem; }
 .report-provider { margin-top: 16px; border-top: 1px solid #dfe6eb; padding-top: 16px; }
+.compliance-metric { grid-column: span 2; }
+.compliance-progress-wrap { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.compliance-progress { flex: 1; height: 15px; overflow: hidden; border-radius: 999px; background: #e2e7eb; }
+.compliance-progress span { display: block; height: 100%; min-width: 0; border-radius: inherit; transition: width .3s ease; }
+.compliance-progress-wrap b { white-space: nowrap; font-size: 1.05rem; }
+.report-chart-section { margin: 20px 0; }
+.report-chart-section h3 { margin-bottom: 12px; }
+.chart-scroll { max-width: 100%; overflow-x: auto; }
+.provider-bar-chart { display: block; width: 100%; min-width: 720px; height: auto; }
+.chart-provider-label, .chart-axis-label, .chart-value-label { fill: #314252; font-family: inherit; font-size: 12px; }
+.chart-value-label { font-weight: 700; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.chart-legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; }
+.chart-legend-item i { width: 12px; height: 12px; flex: 0 0 auto; border-radius: 3px; }
+.bar-chart-legend { margin-top: 8px; }
+.pie-chart { margin: 18px 0; padding: 14px; border: 1px solid #e0e6ea; border-radius: 10px; background: #fff; }
+.pie-chart figcaption { margin-bottom: 10px; font-weight: 750; }
+.pie-chart-content { display: flex; align-items: center; gap: 20px; }
+.pie-chart-content svg { width: 126px; height: 126px; flex: 0 0 auto; }
+.pie-chart-content svg path, .pie-chart-content svg circle { stroke: #fff; stroke-width: .8; }
+.pie-chart-content .chart-legend { display: grid; }
+.report-provider-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.report-provider-heading h3 { margin: 0 0 6px; }
+.report-provider-image { width: 88px; height: 72px; flex: 0 0 auto; border-radius: 8px; object-fit: cover; }
+.report-image-placeholder { display: inline-flex; width: 88px; height: 72px; flex: 0 0 auto; align-items: center; justify-content: center; border: 1px dashed #b9c5cf; border-radius: 8px; color: #5d6b79; font-size: .75rem; text-align: center; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .9rem; }
 th, td { padding: 8px; border-bottom: 1px solid #dfe6eb; text-align: left; vertical-align: top; }
@@ -112,5 +137,8 @@ footer { padding: 24px; text-align: center; color: #637280; font-size: .85rem; }
   .shell { max-width: none; padding: 0; }
   .card { border: 0; box-shadow: none; padding: 0; }
   .report-provider { break-inside: avoid; }
+  .pie-chart { break-inside: avoid; }
+  .report-provider-image { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #report-output { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   button, input, select, textarea { display: none !important; }
 }

@@ -11,6 +11,7 @@ import {
   normalizeGitHubToken,
   sortAppointments,
 } from "./domain.js";
+import { createReportXlsx } from "./xlsx-export.js";
 
 const OWNER = "vip32189";
 const DATA_REPO = "BUGALAGRANDE";
@@ -36,6 +37,7 @@ let providers = [];
 let appointments = [];
 let agendaRefreshTimer = null;
 let newProviderImageFile = null;
+let currentReport = null;
 const providerImageCache = new Map();
 
 class GitHubError extends Error {
@@ -1125,20 +1127,131 @@ function statusLabel(status) {
   return "Pendiente";
 }
 
-function renderReport(report) {
+function complianceProgress(value, label) {
+  const percentage = value === null ? 0 : Math.min(100, Math.max(0, value));
+  const color = value === null ? "#8a949e" : `hsl(${percentage * 1.2} 72% 42%)`;
+  return `
+    <div class="compliance-progress-wrap">
+      <div class="compliance-progress" role="progressbar" aria-label="${escapeHTML(label)}"
+        aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percentage}"
+        aria-valuetext="${value === null ? "Sin datos evaluados" : `${percentage.toFixed(1)}%`}">
+        <span style="width:${percentage}%;background:${color}"></span>
+      </div>
+      <b>${formatPercentage(value)}</b>
+    </div>
+  `;
+}
+
+function renderPieChart(values, title) {
+  const categories = [
+    { key: "completed", label: "Cumplidas", color: "#23834b" },
+    { key: "notCompleted", label: "No cumplidas", color: "#c33b36" },
+    { key: "pending", label: "Pendientes / no clasificadas", color: "#87919b" },
+  ];
+  const total = categories.reduce((sum, item) => sum + values[item.key], 0);
+  let angle = -Math.PI / 2;
+  const slices = total
+    ? categories.filter((item) => values[item.key] > 0).map((item) => {
+      const start = angle;
+      angle += (values[item.key] / total) * Math.PI * 2;
+      if (values[item.key] === total) {
+        return `<circle cx="50" cy="50" r="44" fill="${item.color}"><title>${item.label}: ${values[item.key]}</title></circle>`;
+      }
+      const endX = 50 + 44 * Math.cos(angle);
+      const endY = 50 + 44 * Math.sin(angle);
+      const startX = 50 + 44 * Math.cos(start);
+      const startY = 50 + 44 * Math.sin(start);
+      const largeArc = angle - start > Math.PI ? 1 : 0;
+      return `<path d="M50 50 L${startX} ${startY} A44 44 0 ${largeArc} 1 ${endX} ${endY} Z" fill="${item.color}"><title>${item.label}: ${values[item.key]}</title></path>`;
+    }).join("")
+    : '<circle cx="50" cy="50" r="44" fill="#e1e5e9"><title>Sin citas</title></circle>';
+  const legend = categories.map((item) => `
+    <span class="chart-legend-item"><i style="background:${item.color}"></i>${item.label}: ${values[item.key]}</span>
+  `).join("");
+  return `
+    <figure class="pie-chart">
+      <figcaption>${escapeHTML(title)}</figcaption>
+      <div class="pie-chart-content">
+        <svg viewBox="0 0 100 100" role="img" aria-label="${escapeHTML(title)}">${slices}</svg>
+        <div class="chart-legend">${legend}</div>
+      </div>
+    </figure>
+  `;
+}
+
+function renderProviderBarChart(rows) {
+  const width = 1000;
+  const plotX = 220;
+  const plotWidth = 730;
+  const top = 18;
+  const rowHeight = 42;
+  const height = Math.max(148, top + rows.length * rowHeight + 44);
+  const max = Math.max(1, ...rows.map((row) => row.total));
+  const ticks = Array.from({ length: 5 }, (_, index) => Math.round((max * index) / 4));
+  const grid = ticks.map((tick, index) => {
+    const x = plotX + (plotWidth * index) / 4;
+    return `<line x1="${x}" y1="${top - 4}" x2="${x}" y2="${height - 32}" stroke="#dce3e8"/><text x="${x}" y="${height - 10}" text-anchor="middle" class="chart-axis-label">${tick}</text>`;
+  }).join("");
+  const bars = rows.map((row, index) => {
+    const y = top + index * rowHeight;
+    const totalWidth = (row.total / max) * plotWidth;
+    const completedWidth = (row.completed / max) * plotWidth;
+    const label = `${row.provider.company} · @${row.provider.username}`;
+    return `
+      <g><title>${escapeHTML(label)}: ${row.total} citas, ${row.completed} cumplidas</title>
+        <text x="${plotX - 10}" y="${y + 15}" text-anchor="end" class="chart-provider-label">${escapeHTML(row.provider.username)}</text>
+        <rect x="${plotX}" y="${y}" width="${totalWidth}" height="13" rx="3" fill="#177e89"/>
+        <rect x="${plotX}" y="${y + 17}" width="${completedWidth}" height="13" rx="3" fill="#23834b"/>
+        <text x="${plotX + totalWidth + 6}" y="${y + 11}" class="chart-value-label">${row.total}</text>
+        <text x="${plotX + completedWidth + 6}" y="${y + 28}" class="chart-value-label">${row.completed}</text>
+      </g>
+    `;
+  }).join("");
+  return `
+    <div class="chart-scroll">
+      <svg class="provider-bar-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Citas totales y cumplidas por proveedor">
+        <title>Citas totales y cumplidas por proveedor</title>${grid}${bars}
+      </svg>
+    </div>
+    <div class="chart-legend bar-chart-legend">
+      <span class="chart-legend-item"><i style="background:#177e89"></i>Citas totales</span>
+      <span class="chart-legend-item"><i style="background:#23834b"></i>Cumplidas</span>
+    </div>
+  `;
+}
+
+async function renderReport(report) {
   const { totals } = report;
+  const providerImages = new Map();
+  await Promise.all(report.rows.map(async (row) => {
+    if (!row.provider.imagePath) return;
+    if (!providerImages.has(row.provider.imagePath)) {
+      providerImages.set(row.provider.imagePath, getProviderImageDataUrl(row.provider.imagePath)
+        .catch(() => {
+          providerImageCache.delete(row.provider.imagePath);
+          return null;
+        }));
+    }
+    row.reportImage = await providerImages.get(row.provider.imagePath);
+  }));
   const providerSummary = report.rows.length
     ? report.rows.map((row) => `
       <section class="report-provider">
-        <h3>${escapeHTML(row.provider.company)} · @${escapeHTML(row.provider.username)}</h3>
-        ${renderCustomFields(row.provider.fields)}
+        <div class="report-provider-heading">
+          ${row.reportImage
+            ? `<img class="report-provider-image" src="${escapeHTML(row.reportImage)}" alt="Imagen de ${escapeHTML(row.provider.company)}">`
+            : row.provider.imagePath ? '<span class="report-image-placeholder">Imagen no disponible</span>' : ""}
+          <div><h3>${escapeHTML(row.provider.company)} · @${escapeHTML(row.provider.username)}</h3>
+          ${renderCustomFields(row.provider.fields)}</div>
+        </div>
         <div class="report-summary">
-          <div class="metric"><b>${formatPercentage(row.percentage)}</b><span>Cumplimiento evaluado</span></div>
+          <div class="metric compliance-metric"><span>Cumplimiento evaluado</span>${complianceProgress(row.percentage, `Cumplimiento de ${row.provider.company}`)}</div>
           <div class="metric"><b>${row.completed}</b><span>Cumplidas</span></div>
           <div class="metric"><b>${row.notCompleted}</b><span>No cumplidas</span></div>
           <div class="metric"><b>${row.pending}</b><span>Pendientes</span></div>
           <div class="metric"><b>${row.total}</b><span>Total en el rango</span></div>
         </div>
+        ${renderPieChart(row, `Resultados de ${row.provider.company}`)}
         <div class="table-wrap">
           <table><thead><tr><th>Fecha y hora</th><th>Orden de compra</th><th>Título</th><th>Descripción</th><th>Resultado</th><th>Observaciones</th></tr></thead>
             <tbody>${row.appointments.map((appointment) => `
@@ -1152,17 +1265,24 @@ function renderReport(report) {
   $("report-output").innerHTML = `
     <h2>Informe de cumplimiento</h2>
     <p><b>Periodo:</b> ${escapeHTML(report.from)} a ${escapeHTML(report.to)} · <b>Zona horaria:</b> Colombia</p>
+    <p class="meta">El cumplimiento se calcula con las citas clasificadas: cumplidas ÷ (cumplidas + no cumplidas). Las pendientes/no clasificadas se incluyen en el total, pero no afectan el porcentaje.</p>
     <div class="report-summary">
-      <div class="metric"><b>${formatPercentage(totals.percentage)}</b><span>Cumplimiento general de citas evaluadas</span></div>
+      <div class="metric compliance-metric"><span>Cumplimiento general</span>${complianceProgress(totals.percentage, "Cumplimiento general del informe")}</div>
       <div class="metric"><b>${totals.completed}</b><span>Citas cumplidas</span></div>
       <div class="metric"><b>${totals.notCompleted}</b><span>Citas no cumplidas</span></div>
-      <div class="metric"><b>${totals.pending}</b><span>Pendientes (excluidas del porcentaje)</span></div>
+      <div class="metric"><b>${totals.pending}</b><span>Pendientes / no clasificadas</span></div>
       <div class="metric"><b>${totals.appointments}</b><span>Total de citas</span></div>
-      <div class="metric"><b>${report.rows.length}</b><span>Proveedores con citas</span></div>
+      <div class="metric"><b>${report.rows.length}</b><span>Proveedores incluidos</span></div>
     </div>
+    <section class="report-chart-section">
+      <h3>Citas totales y cumplidas por proveedor</h3>
+      ${renderProviderBarChart(report.rows)}
+    </section>
+    ${renderPieChart(totals, "Resultados de todos los proveedores")}
     ${providerSummary}
-    <p class="meta">Cálculo: citas cumplidas ÷ (cumplidas + no cumplidas) × 100. Las citas pendientes se muestran por separado y no cuentan en el porcentaje.</p>
   `;
+  $("report-print").disabled = false;
+  $("report-xlsx").disabled = false;
 }
 
 async function generateReport(event) {
@@ -1174,19 +1294,33 @@ async function generateReport(event) {
     return;
   }
   const providerIds = new Set([...$("report-providers").selectedOptions].map((option) => option.value));
-  const button = $("report-form").querySelector("button");
+  const button = $("report-generate");
   button.disabled = true;
   setStatus($("report-status"), "Actualizando datos y generando informe…");
   try {
     [providers, appointments] = await Promise.all([readProviders(), readAppointments()]);
     const report = getComplianceReport(appointments, providers, from, to, providerIds);
-    renderReport(report);
+    currentReport = report;
+    await renderReport(report);
     setStatus($("report-status"), "Informe generado con los datos actuales del repositorio.", "success");
   } catch (error) {
     setStatus($("report-status"), error.message, "error");
   } finally {
     button.disabled = false;
   }
+}
+
+function downloadReportXlsx() {
+  if (!currentReport) return;
+  const workbook = createReportXlsx(currentReport);
+  const url = URL.createObjectURL(new Blob([workbook], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `informe-cumplimiento-${currentReport.from}-${currentReport.to}.xlsx`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function deleteHistory(event) {
@@ -1285,6 +1419,7 @@ function bindPageEvents() {
     });
     $("report-form").addEventListener("submit", generateReport);
     $("report-print").addEventListener("click", () => window.print());
+    $("report-xlsx").addEventListener("click", downloadReportXlsx);
     $("delete-history-form").addEventListener("submit", deleteHistory);
   }
 }

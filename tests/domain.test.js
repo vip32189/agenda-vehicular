@@ -69,6 +69,23 @@ test("compliance excludes pending appointments from provider and overall percent
   assert.equal(report.totals.appointments, 3);
 });
 
+test("compliance report includes selected providers with no appointments", () => {
+  const report = getComplianceReport(
+    [],
+    [
+      { id: "p1", username: "ana", company: "Empresa A" },
+      { id: "p2", username: "luis", company: "Empresa B" },
+    ],
+    "2026-12-21",
+    "2026-12-23",
+    new Set(["p2"]),
+  );
+  assert.equal(report.rows.length, 1);
+  assert.equal(report.rows[0].provider.id, "p2");
+  assert.equal(report.rows[0].total, 0);
+  assert.equal(report.rows[0].percentage, null);
+});
+
 test("date addition operates on calendar dates", () => {
   assert.equal(addDays("2026-12-28", 7), "2027-01-04");
 });
