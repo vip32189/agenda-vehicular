@@ -130,7 +130,7 @@ function zipStored(files) {
 function reportRows(report) {
   const summary = [
     ["Empresa", "Usuario", "Citas totales", "Cumplidas", "No cumplidas", "Pendientes", "Cumplimiento evaluado (%)"],
-    ["TOTAL GENERAL", "", report.totals.appointments, report.totals.completed, report.totals.notCompleted, report.totals.pending, report.totals.percentage ?? ""],
+    ["TOTAL GENERAL", "", report.totals.appointments, report.totals.completed, report.totals.notCompleted, report.totals.pending, report.totals.percentage ?? "Sin datos evaluados"],
     ...report.rows.map((row) => [
       row.provider.company,
       row.provider.username,
@@ -138,7 +138,7 @@ function reportRows(report) {
       row.completed,
       row.notCompleted,
       row.pending,
-      row.percentage ?? "",
+      row.percentage ?? "Sin datos evaluados",
     ]),
   ];
   const appointments = [
