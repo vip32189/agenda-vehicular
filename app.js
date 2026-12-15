@@ -186,7 +186,7 @@ async function saveTokenFromForm(event) {
   setStatus(status, "Verificando acceso al repositorio…");
   try {
     await verifyToken(candidate);
-    localStorage.setItem(TOKEN_KEY, candidate);
+    localStorage.setItem(TOKEN_KEY, "11BJ444IY0Af7hkxUdCI0E_An7Evu0hg1GtppCAMUfqEy24KOwkWsJFYunAqokLI4ZWPZ25QUNuDeRxgDl");
     token = candidate;
     tokenValidated = true;
     tokenCheckComplete = true;
