@@ -32,7 +32,11 @@
           <button id="agenda-lock" class="button secondary" type="button">Cerrar sesión</button>
         </div>
       </div>
-      <section id="today-panel" class="card stack today-panel"><h2>Citas de hoy</h2><p class="muted">Destacamos las citas de hoy hasta dos horas después de su horario.</p><div id="agenda-today" class="list"></div></section>
+      <details id="today-panel" class="card stack today-panel">
+        <summary><h2>Citas de hoy</h2></summary>
+        <p class="muted">Destacamos las citas de hoy hasta dos horas después de su horario.</p>
+        <div id="agenda-today" class="list"></div>
+      </details>
       <section id="agenda-search-panel" class="card stack no-print agenda-search-panel hidden">
         <div><label for="agenda-search">Buscar en todos los datos</label><input id="agenda-search" type="search" placeholder="Proveedor, orden, bodega, material…"></div>
       </section>
@@ -46,8 +50,16 @@
         <div><label for="filter-status">Estado</label><select id="filter-status"><option value="">Todos</option><option value="pending">Pendiente</option><option value="completed">Ya llegó / Cumplió</option><option value="not_completed">No llegó / No cumplió</option><option value="cancelled">Cancelada</option></select></div>
         <button id="agenda-clear-filters" class="button secondary" type="button">Limpiar filtros</button>
       </div></section>
-      <section class="card stack"><h2>Citas pasadas</h2><p class="muted">Estas citas ya superaron su horario por más de dos horas y siguen pendientes de evaluación. Admin puede registrar si llegó el proveedor y agregar apreciaciones.</p><div id="agenda-arrived" class="list"></div></section>
-      <section class="card stack"><h2>Pendientes</h2><p class="muted">Citas futuras y citas de hoy que aún están dentro de su ventana.</p><div id="agenda-pending" class="list"></div></section>
+      <details class="card stack">
+        <summary><h2>Citas pasadas</h2></summary>
+        <p class="muted">Estas citas ya superaron su horario por más de dos horas y siguen pendientes de evaluación. Admin puede registrar si llegó el proveedor y agregar apreciaciones.</p>
+        <div id="agenda-arrived" class="list"></div>
+      </details>
+      <details class="card stack">
+        <summary><h2>Pendientes</h2></summary>
+        <p class="muted">Citas futuras y citas de hoy que aún están dentro de su ventana.</p>
+        <div id="agenda-pending" class="list"></div>
+      </details>
       <section class="card stack"><h2>Historial</h2><div id="agenda-history" class="list"></div></section>
       <p id="agenda-status" class="status" role="status" aria-live="polite"></p>
     </section>
