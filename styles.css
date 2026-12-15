@@ -133,6 +133,12 @@ th { background: #f0f4f6; }
 .agenda-icon-button[aria-expanded="true"], .agenda-icon-button.has-value { color: #075e57; background: #d7efeb; }
 .agenda-icon-button.has-value::after { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border: 1px solid white; border-radius: 50%; background: #087c71; content: ""; }
 .agenda-search-panel { grid-template-columns: minmax(220px, 520px); }
+.provider-schedule { display: grid; gap: 18px; }
+.provider-schedule-day { display: grid; gap: 10px; }
+.provider-schedule-day h3 { margin: 0; color: #17324d; text-transform: capitalize; }
+.provider-schedule-appointment { padding: 14px; }
+.provider-schedule-details { gap: 8px; padding-top: 12px; }
+.provider-schedule-details p { margin: 0; }
 .form-label { display: block; font-weight: 650; }
 .provider-checkbox-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; max-height: 260px; overflow-y: auto; padding: 10px; border: 1px solid #b9c5cf; border-radius: 8px; background: #f8fafb; }
 .provider-checkbox-option { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px; border: 1px solid #e0e6ea; border-radius: 7px; background: white; font-weight: 500; cursor: pointer; }

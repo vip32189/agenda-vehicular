@@ -8,7 +8,7 @@ Admin permite cargar imágenes JPG, PNG o WebP al crear proveedores o reemplazar
 
 El informe de cumplimiento muestra el porcentaje evaluado con una barra de color, gráficos de citas totales/cumplidas y distribución de estados por proveedor y general, además de las imágenes disponibles. Se puede imprimir o guardar como PDF, o descargar como libro `.xlsx` con hojas de resumen y citas.
 
-Admin también administra bodegas y cuentas de proveedores. Los horarios se reservan por bodega, fecha y hora; las cancelaciones con 24 horas de anticipación liberan el horario y no cuentan para el cumplimiento. La Agenda clasifica manualmente las llegadas después de una ventana de dos horas y permite buscar y filtrar los datos. Los proveedores pueden consultar su historial de citas.
+Admin también administra bodegas y cuentas de proveedores. Los horarios se reservan por bodega, fecha y hora; las cancelaciones con 24 horas de anticipación liberan el horario y no cuentan para el cumplimiento. La Agenda clasifica manualmente las llegadas después de una ventana de dos horas y permite buscar y filtrar los datos. Los proveedores pueden consultar la programación de hoy, mañana y pasado mañana, además de su historial de citas.
 
 ## Publicar
 

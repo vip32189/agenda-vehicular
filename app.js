@@ -869,21 +869,49 @@ function renderProviderAppointments(provider) {
   const today = bogotaDate();
   const mine = appointments.filter((appointment) => appointment.providerId === provider.id);
   const upcoming = sortAppointments(mine.filter((appointment) =>
-    appointment.status === "pending"
-    && appointment.date >= today
-    && (appointment.date > today || isAppointmentInTodayWindow(appointment)),
+    appointment.status === "pending" && appointment.date >= today
   ));
-  $("provider-appointments").innerHTML = upcoming.length
-    ? upcoming.map((appointment) => `
-      <article class="item">
-        <div class="item-head"><div><h3>${escapeHTML(appointment.title || formatDateTime(appointment.date, appointment.time))}</h3><p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p><p><b>Orden:</b> ${escapeHTML(appointment.purchaseOrder)} · <b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p><p><b>Material:</b> ${escapeHTML(appointment.material || "No especificado")} · <b>Cantidad:</b> ${escapeHTML(appointment.quantity || "No especificada")}</p><p><b>Placa del vehículo:</b> ${escapeHTML(appointment.vehiclePlate || "No especificada")}</p><p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description || "No especificada")}</p></div><span class="pill">Agendada</span></div>
+  const laterAppointments = upcoming.filter((appointment) => appointment.date > addDays(today, 2));
+  const scheduleDays = [
+    { date: today, label: "Hoy" },
+    { date: addDays(today, 1), label: "Mañana" },
+    { date: addDays(today, 2), label: "Pasado mañana" },
+  ];
+  const renderScheduledAppointment = (appointment) => `
+    <details class="item provider-schedule-appointment">
+      <summary class="appointment-summary">
+        <span><b>${escapeHTML(appointment.title || `Orden ${appointment.purchaseOrder}`)}</b><span class="meta">${escapeHTML(formatTime12Hour(appointment.time))} · ${escapeHTML(appointment.warehouseName || "Bodega no especificada")}</span></span>
+        <span class="pill">Agendada</span>
+      </summary>
+      <div class="stack provider-schedule-details">
+        <p><b>Fecha y hora:</b> ${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p>
+        <p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>
+        <p><b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p>
+        ${appointment.warehouseInfo ? `<p class="warehouse-info">${escapeHTML(appointment.warehouseInfo)}</p>` : ""}
+        <p><b>Placa del vehículo:</b> ${escapeHTML(appointment.vehiclePlate || "No especificada")}</p>
+        <p><b>Material:</b> ${escapeHTML(appointment.material || "No especificado")} · <b>Cantidad:</b> ${escapeHTML(appointment.quantity || "No especificada")}</p>
+        ${appointment.title ? `<p><b>Título:</b> ${escapeHTML(appointment.title)}</p>` : ""}
+        <p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description || "No especificada")}</p>
+        ${appointment.observations ? `<p class="observation"><b>Apreciaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}
         ${canCancelAppointment(appointment) ? `<button class="button danger" type="button" data-cancel-appointment="${escapeHTML(appointment.id)}">Cancelar cita</button>` : ""}
-      </article>
-    `).join("")
-    : '<div class="empty">No tienes próximas llegadas agendadas.</div>';
+      </div>
+    </details>
+  `;
+  $("provider-appointments").innerHTML = scheduleDays.map(({ date, label }) => {
+    const dayAppointments = upcoming.filter((appointment) => appointment.date === date);
+    return `
+      <section class="provider-schedule-day">
+        <h3>${label} · ${escapeHTML(formatDate(date))}</h3>
+        <div class="list">${dayAppointments.length
+          ? dayAppointments.map(renderScheduledAppointment).join("")
+          : '<div class="empty">No tienes citas programadas para este día.</div>'}</div>
+      </section>
+    `;
+  }).join("") + (laterAppointments.length
+    ? `<section class="provider-schedule-day"><h3>Fechas posteriores</h3><div class="list">${laterAppointments.map(renderScheduledAppointment).join("")}</div></section>`
+    : "");
   const history = sortAppointments(mine.filter((appointment) =>
-    appointment.status !== "pending" || appointment.date < today
-      || (appointment.date === today && !isAppointmentInTodayWindow(appointment)),
+    appointment.status !== "pending" || appointment.date < today,
   )).reverse();
   $("provider-history").innerHTML = history.length
     ? history.map((appointment) => `
