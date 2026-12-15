@@ -133,8 +133,8 @@ function zipStored(files) {
 function reportRows(report) {
   // Keep evaluated percentages numeric; explicitly label providers with no evaluated appointments.
   const summary = [
-    ["Empresa", "Usuario", "Citas totales", "Cumplidas", "No cumplidas", "Pendientes", "Cumplimiento evaluado (%)"],
-    ["TOTAL GENERAL", "", report.totals.appointments, report.totals.completed, report.totals.notCompleted, report.totals.pending, report.totals.percentage ?? "Sin datos evaluados"],
+    ["Empresa", "Usuario", "Citas totales", "Cumplidas", "No cumplidas", "Pendientes", "Canceladas", "Cumplimiento evaluado (%)"],
+    ["TOTAL GENERAL", "", report.totals.appointments, report.totals.completed, report.totals.notCompleted, report.totals.pending, report.totals.cancelled ?? 0, report.totals.percentage ?? "Sin datos evaluados"],
     ...report.rows.map((row) => [
       row.provider.company,
       row.provider.username,
@@ -142,21 +142,26 @@ function reportRows(report) {
       row.completed,
       row.notCompleted,
       row.pending,
+      row.cancelled ?? 0,
       row.percentage ?? "Sin datos evaluados",
     ]),
   ];
   const appointments = [
-    ["Empresa", "Usuario", "Fecha", "Hora", "Orden de compra", "Título", "Descripción", "Resultado", "Observaciones"],
+    ["Empresa", "Usuario", "Fecha", "Hora", "Bodega", "Orden de compra", "Material", "Cantidad", "Título", "Descripción", "Resultado", "Apreciaciones"],
     ...report.rows.flatMap((row) => row.appointments.map((appointment) => [
       row.provider.company,
       row.provider.username,
       appointment.date,
       appointment.time,
+      appointment.warehouseName,
       appointment.purchaseOrder,
+      appointment.material,
+      appointment.quantity,
       appointment.title,
       appointment.description,
       appointment.status === "completed" ? "Cumplió"
-        : appointment.status === "not_completed" ? "No cumplió" : "Pendiente",
+        : appointment.status === "not_completed" ? "No llegó / No cumplió"
+          : appointment.status === "cancelled" ? "Cancelada" : "Pendiente",
       appointment.observations,
     ])),
   ];

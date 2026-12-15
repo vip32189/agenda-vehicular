@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#102a43">
   <link rel="icon" type="image/png" href="../assets/nestle-vehicle-logo.png">
   <title>Agenda Vehicular · Llegadas</title>
-  <link rel="stylesheet" href="../styles.css?v=12">
-  <script type="module" src="../app.js?v=11"></script>
+  <link rel="stylesheet" href="../styles.css?v=14">
+  <script type="module" src="../app.js?v=13"></script>
 </head>
 <body data-page="agenda">
   <header class="topbar"><div class="topbar-inner"><a class="brand" href="../" aria-label="Agenda Vehicular"><img src="../assets/nestle-vehicle-logo.png" alt="Nestlé Agenda Vehicular"></a></div></header>
@@ -20,9 +20,21 @@
     </section>
     <section id="agenda-panel" class="hidden stack">
       <div class="row no-print"><h2 class="grow">Llegadas</h2><button id="agenda-refresh" class="button secondary" type="button">Actualizar</button><button id="agenda-lock" class="button secondary" type="button">Cerrar sesión</button></div>
-      <section class="card stack"><h2>Ya llegaron</h2><p class="muted">Solo se pueden evaluar cuando llega la fecha y hora de la cita.</p><div id="agenda-arrived" class="list"></div></section>
-      <section class="card stack"><h2>Pendientes</h2><p class="muted">Abre una orden para consultar sus detalles. La evaluación se habilita al llegar la hora programada.</p><div id="agenda-pending" class="list"></div></section>
-      <section class="card stack"><h2>Historial evaluado</h2><p class="muted">Las llegadas enviadas dejan de aparecer en las secciones pendientes y ya llegaron. El historial se conserva para informes y puede eliminarse desde Admin.</p><div id="agenda-history" class="list"></div></section>
+      <section id="today-panel" class="card stack today-panel"><h2>Citas de hoy</h2><p class="muted">Destacamos las citas de hoy hasta dos horas después de su horario.</p><div id="agenda-today" class="list"></div></section>
+      <section class="card stack no-print"><h2>Buscar y filtrar</h2><div class="agenda-filters">
+        <div><label for="agenda-search">Buscar en todos los datos</label><input id="agenda-search" type="search" placeholder="Proveedor, orden, bodega, material…"></div>
+        <div><label for="filter-from">Desde</label><input id="filter-from" type="date"></div>
+        <div><label for="filter-to">Hasta</label><input id="filter-to" type="date"></div>
+        <div><label for="filter-time">Hora</label><select id="filter-time"><option value="">Todas</option></select></div>
+        <div><label for="filter-warehouse">Bodega</label><select id="filter-warehouse"><option value="">Todas</option></select></div>
+        <div><label for="filter-material">Material</label><input id="filter-material" type="search" placeholder="Cualquier material"></div>
+        <div><label for="filter-quantity">Cantidad</label><input id="filter-quantity" type="search" placeholder="Cualquier cantidad"></div>
+        <div><label for="filter-status">Estado</label><select id="filter-status"><option value="">Todos</option><option value="pending">Pendiente</option><option value="completed">Ya llegó / Cumplió</option><option value="not_completed">No llegó / No cumplió</option><option value="cancelled">Cancelada</option></select></div>
+        <button id="agenda-clear-filters" class="button secondary" type="button">Limpiar filtros</button>
+      </div></section>
+      <section class="card stack"><h2>Ya llegaron / por evaluar</h2><p class="muted">Al terminar la ventana de dos horas, Admin decide si llegó o no. No se asigna un resultado automáticamente.</p><div id="agenda-arrived" class="list"></div></section>
+      <section class="card stack"><h2>Pendientes</h2><p class="muted">Citas futuras y citas de hoy que aún están dentro de su ventana.</p><div id="agenda-pending" class="list"></div></section>
+      <section class="card stack"><h2>Historial</h2><div id="agenda-history" class="list"></div></section>
       <p id="agenda-status" class="status" role="status" aria-live="polite"></p>
     </section>
   </main>

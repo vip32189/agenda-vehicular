@@ -6,13 +6,17 @@ import {
   formatTime12Hour,
   formatPercentage,
   getComplianceReport,
+  hasAppointmentGraceEnded,
   isAppointmentDue,
+  isAppointmentInTodayWindow,
   isBookableDate,
+  canCancelAppointment,
+  isWarehouseSlotAvailable,
   normalizeGitHubToken,
   sortAppointments,
 } from "./domain.js";
 // Bump this URL version when changing the exporter; browsers cache imported modules separately from app.js.
-import { createReportXlsx } from "./xlsx-export.js?v=2";
+import { createReportXlsx } from "./xlsx-export.js?v=4";
 
 const OWNER = "vip32189";
 const DATA_REPO = "BUGALAGRANDE";
@@ -36,6 +40,7 @@ let tokenValidated = false;
 let tokenCheckComplete = !token;
 let providers = [];
 let appointments = [];
+let warehouses = [];
 let agendaRefreshTimer = null;
 let newProviderImageFile = null;
 let currentReport = null;
@@ -157,6 +162,9 @@ async function verifyToken(authToken) {
   ]);
   if (usersFile.data.version !== 1 || !Array.isArray(usersFile.data.providers)) {
     throw new Error("El archivo de proveedores tiene un formato inesperado.");
+  }
+  if (usersFile.data.warehouses !== undefined && !Array.isArray(usersFile.data.warehouses)) {
+    throw new Error("El archivo de bodegas tiene un formato inesperado.");
   }
   if (appointmentsFile.data.version !== 1 || !Array.isArray(appointmentsFile.data.appointments)) {
     throw new Error("El archivo de agendas tiene un formato inesperado.");
@@ -449,6 +457,16 @@ async function readProviders() {
   return data.providers;
 }
 
+async function readWarehouses() {
+  const { data } = await readJsonFile(USERS_PATH);
+  if (data.version !== 1 || !Array.isArray(data.providers)) {
+    throw new Error("El archivo de proveedores tiene un formato inesperado.");
+  }
+  if (data.warehouses === undefined) return [];
+  if (!Array.isArray(data.warehouses)) throw new Error("El archivo de bodegas tiene un formato inesperado.");
+  return data.warehouses;
+}
+
 async function readAppointments() {
   const { data } = await readJsonFile(APPOINTMENTS_PATH);
   if (data.version !== 1 || !Array.isArray(data.appointments)) {
@@ -550,8 +568,13 @@ async function initializeAgenda() {
   showAgendaGate();
   setStatus($("agenda-login-status"), "Cargando la agenda…");
   try {
-    [providers, appointments] = await Promise.all([readProviders(), readAppointments()]);
+    [providers, appointments, warehouses] = await Promise.all([
+      readProviders(),
+      readAppointments(),
+      readWarehouses(),
+    ]);
     appointments = sortAppointments(appointments);
+    populateAgendaWarehouseFilter();
     if (sessionStorage.getItem(AGENDA_SESSION_KEY) === "true") {
       setSectionVisible("agenda-gate", false);
       setSectionVisible("agenda-panel", true);
@@ -568,8 +591,13 @@ async function initializeAgenda() {
     agendaRefreshTimer = window.setInterval(async () => {
       if (!token || document.visibilityState !== "visible" || sessionStorage.getItem(AGENDA_SESSION_KEY) !== "true") return;
       try {
-        [providers, appointments] = await Promise.all([readProviders(), readAppointments()]);
+        [providers, appointments, warehouses] = await Promise.all([
+          readProviders(),
+          readAppointments(),
+          readWarehouses(),
+        ]);
         appointments = sortAppointments(appointments);
+        populateAgendaWarehouseFilter();
         await renderAgenda();
       } catch (error) {
         setStatus($("agenda-status"), error.message, "error");
@@ -607,85 +635,135 @@ async function applyAgendaProviderBackgrounds() {
 }
 
 async function renderAgenda() {
-  const pending = appointments.filter((appointment) =>
-    appointment.status === "pending" && !isAppointmentDue(appointment),
+  const visible = filterAgendaAppointments();
+  const todayAppointments = visible.filter((appointment) =>
+    appointment.status === "pending" && isAppointmentInTodayWindow(appointment),
   );
-  const arrived = appointments.filter((appointment) =>
-    appointment.status === "pending" && isAppointmentDue(appointment),
+  const arrived = visible.filter((appointment) =>
+    appointment.status === "pending" && hasAppointmentGraceEnded(appointment),
   );
-  const evaluated = appointments.filter((appointment) => appointment.status !== "pending");
-  $("agenda-arrived").innerHTML = arrived.length
-    ? arrived.map((appointment) => `
-      <details class="item appointment-card" data-provider-id="${escapeHTML(appointment.providerId)}">
-        <summary class="appointment-summary">
-          <span><b>${escapeHTML(appointment.title || `${appointment.company} · @${appointment.providerUsername}`)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
-          <span class="pill">Ya llegó la hora</span>
-        </summary>
-        <div class="stack">
-          <p><b>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</b></p>
-          <p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>
-          ${appointment.title ? `<p><b>Título:</b> ${escapeHTML(appointment.title)}</p>` : ""}
-          ${appointment.description ? `<p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description)}</p>` : ""}
-          ${renderCustomFields(appointment.providerFields)}
-          <form class="evaluation-form form-grid" data-appointment-id="${escapeHTML(appointment.id)}">
-            <div class="inline-choice">
-              <label><input type="radio" name="result" value="completed" required> Cumplió</label>
-              <label><input type="radio" name="result" value="not_completed" required> No cumplió</label>
-            </div>
-            <div><label for="obs-${escapeHTML(appointment.id)}">Observaciones</label><textarea id="obs-${escapeHTML(appointment.id)}" name="observations" maxlength="1500" placeholder="Escribe observaciones si hace falta"></textarea></div>
-            <button class="button primary">Enviar evaluación</button>
-          </form>
-        </div>
-      </details>
-    `).join("")
-    : '<div class="empty">No hay llegadas que hayan alcanzado su fecha y hora.</div>';
-  $("agenda-pending").innerHTML = pending.length
-    ? pending.map((appointment) => `
-      <details class="item appointment-card" data-provider-id="${escapeHTML(appointment.providerId)}">
-        <summary class="appointment-summary">
-          <span><b>${escapeHTML(appointment.title || `${appointment.company} · @${appointment.providerUsername}`)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
-          <span class="pill">Pendiente</span>
-        </summary>
-        <div class="stack">
-          <p><b>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</b></p>
-          <p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>
-          ${appointment.title ? `<p><b>Título:</b> ${escapeHTML(appointment.title)}</p>` : ""}
-          ${appointment.description ? `<p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description)}</p>` : ""}
-          ${renderCustomFields(appointment.providerFields)}
-        </div>
-      </details>
-    `).join("")
-    : '<div class="empty">No hay llegadas futuras pendientes.</div>';
-  $("agenda-history").innerHTML = evaluated.length
-    ? evaluated.map((appointment) => `
-      <details class="item appointment-card" data-provider-id="${escapeHTML(appointment.providerId)}">
-        <summary class="appointment-summary">
-          <span><b>${escapeHTML(appointment.title || `${appointment.company} · @${appointment.providerUsername}`)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
-          <span class="pill">${appointment.status === "completed" ? "Cumplió" : "No cumplió"}</span>
-        </summary>
-        <div class="stack">
-          <p><b>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</b></p>
-          <p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>
-          ${appointment.title ? `<p><b>Título:</b> ${escapeHTML(appointment.title)}</p>` : ""}
-          ${appointment.description ? `<p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description)}</p>` : ""}
-          ${renderCustomFields(appointment.providerFields)}
-          ${appointment.observations ? `<p class="observation"><b>Observaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}
-        </div>
-      </details>
-    `).join("")
-    : '<div class="empty">Todavía no hay citas evaluadas.</div>';
+  const pending = visible.filter((appointment) =>
+    appointment.status === "pending"
+    && !isAppointmentInTodayWindow(appointment)
+    && !hasAppointmentGraceEnded(appointment),
+  );
+  const history = visible.filter((appointment) => appointment.status !== "pending");
+  $("agenda-today").innerHTML = renderAgendaAppointmentList(
+    todayAppointments,
+    "No hay citas pendientes para hoy.",
+    { allowAttendance: true },
+  );
+  $("agenda-arrived").innerHTML = renderAgendaAppointmentList(
+    arrived,
+    "No hay citas que hayan terminado su ventana de dos horas.",
+    { allowAttendance: true },
+  );
+  $("agenda-pending").innerHTML = renderAgendaAppointmentList(
+    pending,
+    "No hay otras llegadas pendientes.",
+  );
+  $("agenda-history").innerHTML = renderAgendaAppointmentList(
+    history,
+    "Todavía no hay citas evaluadas ni canceladas.",
+  );
   await applyAgendaProviderBackgrounds();
 }
 
+function populateAgendaWarehouseFilter() {
+  const select = $("filter-warehouse");
+  if (!select) return;
+  const selected = select.value;
+  select.replaceChildren(new Option("Todas", ""));
+  warehouses.forEach((warehouse) => {
+    select.add(new Option(warehouse.name, warehouse.id));
+  });
+  select.value = selected;
+}
+
+function filterAgendaAppointments() {
+  const search = $("agenda-search").value.trim().toLocaleLowerCase();
+  const from = $("filter-from").value;
+  const to = $("filter-to").value;
+  const time = $("filter-time").value;
+  const warehouseId = $("filter-warehouse").value;
+  const material = $("filter-material").value.trim().toLocaleLowerCase();
+  const quantity = $("filter-quantity").value.trim().toLocaleLowerCase();
+  const status = $("filter-status").value;
+  const providerById = new Map(providers.map((provider) => [provider.id, provider]));
+  return appointments.filter((appointment) => {
+    const provider = providerById.get(appointment.providerId);
+    const searchable = JSON.stringify({
+      ...appointment,
+      provider: provider && {
+        username: provider.username,
+        company: provider.company,
+        fields: provider.fields,
+      },
+    }).toLocaleLowerCase();
+    return (!search || searchable.includes(search))
+      && (!from || appointment.date >= from)
+      && (!to || appointment.date <= to)
+      && (!time || appointment.time === time)
+      && (!warehouseId || appointment.warehouseId === warehouseId)
+      && (!material || String(appointment.material ?? "").toLocaleLowerCase().includes(material))
+      && (!quantity || String(appointment.quantity ?? "").toLocaleLowerCase().includes(quantity))
+      && (!status || appointment.status === status);
+  });
+}
+
+function renderAgendaAppointmentList(items, emptyMessage, { allowAttendance = false } = {}) {
+  return items.length
+    ? items.map((appointment) => {
+      const due = isAppointmentDue(appointment);
+      const graceEnded = hasAppointmentGraceEnded(appointment);
+      const statusText = appointment.status === "completed" ? "Cumplió"
+        : appointment.status === "not_completed" ? "No llegó / No cumplió"
+          : appointment.status === "cancelled" ? "Cancelada"
+            : graceEnded ? "Por evaluar · ventana terminada" : due ? "Hora de llegada" : "Pendiente";
+      const statusClass = appointment.status === "cancelled" ? "status-pill-cancelled"
+        : appointment.status === "not_completed" ? "status-pill-not-completed" : "";
+      const actions = allowAttendance && appointment.status === "pending" && due
+        ? `<form class="evaluation-form form-grid" data-appointment-id="${escapeHTML(appointment.id)}">
+            <div><label for="obs-${escapeHTML(appointment.id)}">Apreciaciones (opcional)</label><textarea id="obs-${escapeHTML(appointment.id)}" name="observations" maxlength="1500" placeholder="Escribe una observación"></textarea></div>
+            <div class="appointment-actions"><button class="button primary" type="button" data-result="completed">Ya llegó</button>${graceEnded ? '<button class="button danger" type="button" data-result="not_completed">No llegó</button>' : ""}</div>
+          </form>`
+        : "";
+      return `
+        <details class="item appointment-card" data-provider-id="${escapeHTML(appointment.providerId)}">
+          <summary class="appointment-summary">
+            <span><b>${escapeHTML(appointment.title || `${appointment.company} · @${appointment.providerUsername}`)}</b><span class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))} · Orden ${escapeHTML(appointment.purchaseOrder)}</span></span>
+            <span class="pill ${statusClass}">${statusText}</span>
+          </summary>
+          <div class="stack">
+            <p><b>${escapeHTML(appointment.company)} · @${escapeHTML(appointment.providerUsername)}</b></p>
+            <p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>
+            <p><b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p>
+            ${appointment.warehouseInfo ? `<p class="warehouse-info">${escapeHTML(appointment.warehouseInfo)}</p>` : ""}
+            <p><b>Material:</b> ${escapeHTML(appointment.material || "No especificado")} · <b>Cantidad:</b> ${escapeHTML(appointment.quantity || "No especificada")}</p>
+            ${appointment.title ? `<p><b>Título:</b> ${escapeHTML(appointment.title)}</p>` : ""}
+            <p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description || "No especificada")}</p>
+            ${renderCustomFields(appointment.providerFields)}
+            ${appointment.observations ? `<p class="observation"><b>Apreciaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}
+            ${appointment.status === "cancelled" ? '<p class="meta">Esta cancelación se excluye del porcentaje de cumplimiento.</p>' : ""}
+            ${actions}
+          </div>
+        </details>
+      `;
+    }).join("")
+    : `<div class="empty">${emptyMessage}</div>`;
+}
+
 async function submitEvaluation(event) {
-  const form = event.target.closest(".evaluation-form");
+  const action = event.target.closest("[data-result]");
+  if (!action) return;
+  const form = action.closest(".evaluation-form");
   if (!form) return;
   event.preventDefault();
   const status = $("agenda-status");
   const appointmentId = form.dataset.appointmentId;
-  const result = new FormData(form).get("result");
+  const result = action.dataset.result;
   const observations = String(new FormData(form).get("observations") ?? "").trim();
-  const button = form.querySelector("button");
+  const button = action;
   if (!["completed", "not_completed"].includes(result)) {
     setStatus(status, "Selecciona Cumplió o No cumplió.", "error");
     return;
@@ -699,12 +777,19 @@ async function submitEvaluation(event) {
       if (!isAppointmentDue(appointment)) {
         throw new Error("Esta llegada todavía no alcanzó su fecha y hora.");
       }
+      if (result === "not_completed" && !hasAppointmentGraceEnded(appointment)) {
+        throw new Error("Espera a que termine la ventana de dos horas para marcar “No llegó”.");
+      }
       appointment.status = result;
       appointment.observations = observations;
       appointment.evaluatedAt = new Date().toISOString();
       return { data };
     });
-    [providers, appointments] = await Promise.all([readProviders(), readAppointments()]);
+    [providers, appointments, warehouses] = await Promise.all([
+      readProviders(),
+      readAppointments(),
+      readWarehouses(),
+    ]);
     appointments = sortAppointments(appointments);
     await renderAgenda();
     setStatus(status, "Evaluación guardada. La cita ya no aparece en pendientes.", "success");
@@ -762,7 +847,7 @@ async function providerLogin(event) {
 }
 
 async function showProviderDashboard(provider) {
-  appointments = await readAppointments();
+  [appointments, warehouses] = await Promise.all([readAppointments(), readWarehouses()]);
   setSectionVisible("provider-login-panel", false);
   setSectionVisible("provider-panel", true);
   $("provider-greeting").textContent = `Hola, ${provider.username}`;
@@ -770,27 +855,70 @@ async function showProviderDashboard(provider) {
   const dateInput = $("booking-date");
   dateInput.min = firstBookableDate();
   dateInput.value = "";
+  populateBookingWarehouses();
   $("booking-time").innerHTML = '<option value="">Selecciona fecha primero</option>';
   renderProviderAppointments(provider);
 }
 
 function renderProviderAppointments(provider) {
-  const upcoming = sortAppointments(appointments.filter((appointment) =>
-    appointment.providerId === provider.id && appointment.date >= bogotaDate(),
+  const today = bogotaDate();
+  const mine = appointments.filter((appointment) => appointment.providerId === provider.id);
+  const upcoming = sortAppointments(mine.filter((appointment) =>
+    appointment.status === "pending"
+    && appointment.date >= today
+    && (appointment.date > today || isAppointmentInTodayWindow(appointment)),
   ));
   $("provider-appointments").innerHTML = upcoming.length
     ? upcoming.map((appointment) => `
       <article class="item">
-        <div class="item-head"><div><h3>${escapeHTML(appointment.title || formatDateTime(appointment.date, appointment.time))}</h3><p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p><p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>${appointment.description ? `<p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description)}</p>` : ""}</div><span class="pill">${appointment.status === "pending" ? "Agendada" : appointment.status === "completed" ? "Cumplió" : "No cumplió"}</span></div>
+        <div class="item-head"><div><h3>${escapeHTML(appointment.title || formatDateTime(appointment.date, appointment.time))}</h3><p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p><p><b>Orden:</b> ${escapeHTML(appointment.purchaseOrder)} · <b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p><p><b>Material:</b> ${escapeHTML(appointment.material || "No especificado")} · <b>Cantidad:</b> ${escapeHTML(appointment.quantity || "No especificada")}</p><p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description || "No especificada")}</p></div><span class="pill">Agendada</span></div>
+        ${canCancelAppointment(appointment) ? `<button class="button danger" type="button" data-cancel-appointment="${escapeHTML(appointment.id)}">Cancelar cita</button>` : ""}
       </article>
     `).join("")
     : '<div class="empty">No tienes próximas llegadas agendadas.</div>';
+  const history = sortAppointments(mine.filter((appointment) =>
+    appointment.status !== "pending" || appointment.date < today
+      || (appointment.date === today && !isAppointmentInTodayWindow(appointment)),
+  )).reverse();
+  $("provider-history").innerHTML = history.length
+    ? history.map((appointment) => `
+      <article class="item">
+        <div class="item-head"><div><h3>${escapeHTML(appointment.title || formatDateTime(appointment.date, appointment.time))}</h3><p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p><p><b>Orden:</b> ${escapeHTML(appointment.purchaseOrder)} · <b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p><p><b>Material:</b> ${escapeHTML(appointment.material || "No especificado")} · <b>Cantidad:</b> ${escapeHTML(appointment.quantity || "No especificada")}</p><p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description || "No especificada")}</p>${appointment.observations ? `<p class="observation"><b>Apreciaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}</div><span class="pill ${appointment.status === "cancelled" ? "status-pill-cancelled" : appointment.status === "not_completed" ? "status-pill-not-completed" : ""}">${statusLabel(appointment.status)}</span></div>
+      </article>
+    `).join("")
+    : '<div class="empty">Todavía no tienes citas pasadas o canceladas.</div>';
+}
+
+function populateBookingWarehouses() {
+  const select = $("booking-warehouse");
+  if (!select) return;
+  const selected = select.value;
+  select.replaceChildren(new Option("Selecciona una bodega", ""));
+  const activeWarehouses = warehouses.filter((warehouse) => warehouse.active !== false);
+  activeWarehouses.forEach((warehouse) => {
+    select.add(new Option(warehouse.name, warehouse.id));
+  });
+  if (!activeWarehouses.length) select.add(new Option("Admin aún no ha creado bodegas activas", ""));
+  if (warehouses.some((warehouse) => warehouse.id === selected && warehouse.active !== false)) {
+    select.value = selected;
+  }
+  updateBookingWarehouseInfo();
+}
+
+function updateBookingWarehouseInfo() {
+  const warehouse = warehouses.find((item) => item.id === $("booking-warehouse").value);
+  $("booking-warehouse-info").textContent = warehouse?.info ?? "";
 }
 
 async function refreshAvailableTimes() {
   const date = $("booking-date").value;
+  const warehouseId = $("booking-warehouse").value;
   const select = $("booking-time");
   select.replaceChildren();
+  if (!warehouseId) {
+    select.add(new Option("Selecciona bodega primero", ""));
+    return;
+  }
   if (!date) {
     select.add(new Option("Selecciona fecha primero", ""));
     return;
@@ -801,10 +929,9 @@ async function refreshAvailableTimes() {
   }
   try {
     const currentAppointments = await readAppointments();
-    const occupied = new Set(currentAppointments
-      .filter((appointment) => appointment.date === date)
-      .map((appointment) => appointment.time));
-    const available = SLOT_TIMES.filter((time) => !occupied.has(time));
+    const available = SLOT_TIMES.filter((time) =>
+      isWarehouseSlotAvailable(currentAppointments, warehouseId, date, time),
+    );
     if (!available.length) {
       select.add(new Option("No quedan horarios disponibles", ""));
       return;
@@ -830,10 +957,18 @@ async function createBooking(event) {
     return;
   }
   const date = $("booking-date").value;
+  const warehouseId = $("booking-warehouse").value;
   const time = $("booking-time").value;
   const purchaseOrder = $("booking-order").value.trim();
   const title = $("booking-title").value.trim();
   const description = $("booking-description").value.trim();
+  const material = $("booking-material").value.trim();
+  const quantity = $("booking-quantity").value.trim();
+  const warehouse = warehouses.find((item) => item.id === warehouseId && item.active !== false);
+  if (!warehouse) {
+    setStatus(status, "Selecciona una bodega activa.", "error");
+    return;
+  }
   if (!isBookableDate(date)) {
     setStatus(status, "Elige una fecha desde dentro de 7 días y que no sea domingo.", "error");
     return;
@@ -842,8 +977,8 @@ async function createBooking(event) {
     setStatus(status, "Elige uno de los horarios disponibles.", "error");
     return;
   }
-  if (!purchaseOrder) {
-    setStatus(status, "Escribe la orden de compra.", "error");
+  if (!purchaseOrder || !description || !material || !quantity) {
+    setStatus(status, "Completa la orden, descripción, material y cantidad.", "error");
     return;
   }
   button.disabled = true;
@@ -855,9 +990,14 @@ async function createBooking(event) {
       providerUsername: provider.username,
       company: provider.company,
       providerFields: structuredClone(provider.fields ?? []),
+      warehouseId: warehouse.id,
+      warehouseName: warehouse.name,
+      warehouseInfo: warehouse.info ?? "",
       purchaseOrder,
       title,
       description,
+      material,
+      quantity,
       date,
       time,
       status: "pending",
@@ -865,9 +1005,13 @@ async function createBooking(event) {
       createdAt: new Date().toISOString(),
       evaluatedAt: null,
     };
+    warehouses = await readWarehouses();
+    if (!warehouses.some((item) => item.id === warehouseId && item.active !== false)) {
+      throw new Error("La bodega ya no está disponible. Actualiza la página y elige una activa.");
+    }
     await updateJsonFile(APPOINTMENTS_PATH, (data) => {
       if (!Array.isArray(data.appointments)) throw new Error("El archivo de agendas no tiene el formato esperado.");
-      if (data.appointments.some((item) => item.date === date && item.time === time)) {
+      if (!isWarehouseSlotAvailable(data.appointments, warehouseId, date, time)) {
         throw new SlotUnavailableError();
       }
       data.appointments.push(appointment);
@@ -887,14 +1031,56 @@ async function createBooking(event) {
   }
 }
 
+async function cancelProviderAppointment(event) {
+  const button = event.target.closest("[data-cancel-appointment]");
+  if (!button) return;
+  const appointmentId = button.dataset.cancelAppointment;
+  const session = savedProviderSession();
+  if (!window.confirm("¿Deseas cancelar esta cita? El horario de la bodega quedará disponible para otro proveedor.")) return;
+  button.disabled = true;
+  setStatus($("booking-status"), "Cancelando cita…");
+  try {
+    await updateJsonFile(APPOINTMENTS_PATH, (data) => {
+      const appointment = data.appointments.find((item) => item.id === appointmentId);
+      if (!appointment || appointment.providerId !== session?.providerId) {
+        throw new Error("No se encontró una cita tuya para cancelar.");
+      }
+      if (!canCancelAppointment(appointment)) {
+        throw new Error("Solo puedes cancelar con al menos 24 horas de anticipación.");
+      }
+      appointment.status = "cancelled";
+      appointment.cancelledAt = new Date().toISOString();
+      return { data };
+    });
+    [providers, appointments, warehouses] = await Promise.all([
+      readProviders(),
+      readAppointments(),
+      readWarehouses(),
+    ]);
+    const provider = providers.find((item) => item.id === session?.providerId);
+    if (!provider) throw new Error("La cuenta ya no existe.");
+    renderProviderAppointments(provider);
+    await refreshAvailableTimes();
+    setStatus($("booking-status"), "Cita cancelada. El horario quedó disponible.", "success");
+  } catch (error) {
+    setStatus($("booking-status"), error.message, "error");
+    button.disabled = false;
+  }
+}
+
 async function initializeAdmin() {
   const isUnlocked = sessionStorage.getItem(ADMIN_SESSION_KEY) === "true";
   setSectionVisible("admin-login-panel", !isUnlocked);
   setSectionVisible("admin-panel", false);
   if (!isUnlocked) return;
   try {
-    [providers, appointments] = await Promise.all([readProviders(), readAppointments()]);
+    [providers, appointments, warehouses] = await Promise.all([
+      readProviders(),
+      readAppointments(),
+      readWarehouses(),
+    ]);
     renderProviderList();
+    renderWarehouseList();
     populateReportProviders();
     $("report-from").value = addDays(bogotaDate(), -30);
     $("report-to").value = addDays(bogotaDate(), 30);
@@ -960,6 +1146,11 @@ function renderProviderList() {
               </div>
             </div>
           </div>
+          <div class="provider-delete-controls">
+            <div><label for="provider-history-${escapeHTML(provider.id)}">Citas de esta cuenta</label><select id="provider-history-${escapeHTML(provider.id)}" data-provider-history="${escapeHTML(provider.id)}"><option value="keep">Conservar citas e historial</option><option value="delete">Eliminar también las citas</option></select></div>
+            <button class="button danger" type="button" data-delete-provider="${escapeHTML(provider.id)}">Eliminar cuenta</button>
+          </div>
+          <p class="status" data-provider-delete-status="${escapeHTML(provider.id)}" role="status"></p>
         </article>
       `).join("")
     : '<div class="empty">Todavía no hay proveedores.</div>';
@@ -970,6 +1161,155 @@ function renderProviderList() {
     }
     if (provider.imagePath) loadProviderPreview(provider);
   });
+}
+
+function renderWarehouseList() {
+  const root = $("warehouse-list");
+  if (!root) return;
+  root.innerHTML = warehouses.length
+    ? warehouses.map((warehouse) => `
+      <form class="item warehouse-row-form" data-warehouse-form="${escapeHTML(warehouse.id)}">
+        <div class="warehouse-row">
+          <div><label for="warehouse-name-${escapeHTML(warehouse.id)}">Nombre</label><input id="warehouse-name-${escapeHTML(warehouse.id)}" name="name" required maxlength="100" value="${escapeHTML(warehouse.name)}"></div>
+          <div><label for="warehouse-info-${escapeHTML(warehouse.id)}">Información adicional</label><input id="warehouse-info-${escapeHTML(warehouse.id)}" name="info" maxlength="1000" value="${escapeHTML(warehouse.info ?? "")}"></div>
+          <label><input name="active" type="checkbox" ${warehouse.active !== false ? "checked" : ""}> Disponible</label>
+          <button class="button secondary" type="submit">Guardar</button>
+        </div>
+        <p class="status" data-warehouse-status="${escapeHTML(warehouse.id)}" role="status"></p>
+      </form>
+    `).join("")
+    : '<div class="empty">Todavía no hay bodegas. Crea una para permitir reservas.</div>';
+}
+
+async function createWarehouse(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = $("warehouse-status");
+  const button = form.querySelector("button");
+  const name = $("new-warehouse-name").value.trim();
+  const info = $("new-warehouse-info").value.trim();
+  if (!name) {
+    setStatus(status, "Escribe el nombre de la bodega.", "error");
+    return;
+  }
+  button.disabled = true;
+  setStatus(status, "Creando bodega…");
+  try {
+    await updateJsonFile(USERS_PATH, (data) => {
+      if (!Array.isArray(data.warehouses)) data.warehouses = [];
+      if (data.warehouses.some((item) => item.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase())) {
+        throw new Error("Ya existe una bodega con ese nombre.");
+      }
+      data.warehouses.push({
+        id: crypto.randomUUID(),
+        name,
+        info,
+        active: true,
+        createdAt: new Date().toISOString(),
+      });
+      return { data };
+    });
+    [providers, warehouses] = await Promise.all([readProviders(), readWarehouses()]);
+    renderWarehouseList();
+    populateReportProviders();
+    form.reset();
+    setStatus(status, `Bodega “${name}” creada.`, "success");
+  } catch (error) {
+    setStatus(status, error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function saveWarehouse(event) {
+  const form = event.target.closest("[data-warehouse-form]");
+  if (!form) return;
+  event.preventDefault();
+  const warehouseId = form.dataset.warehouseForm;
+  const values = new FormData(form);
+  const name = String(values.get("name") ?? "").trim();
+  const info = String(values.get("info") ?? "").trim();
+  const active = values.get("active") === "on";
+  const status = form.querySelector(`[data-warehouse-status="${warehouseId}"]`);
+  const button = form.querySelector("button");
+  button.disabled = true;
+  setStatus(status, "Guardando bodega…");
+  try {
+    await updateJsonFile(USERS_PATH, (data) => {
+      const warehouse = data.warehouses?.find((item) => item.id === warehouseId);
+      if (!warehouse) throw new Error("No se encontró la bodega.");
+      if (data.warehouses.some((item) =>
+        item.id !== warehouseId && item.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase(),
+      )) {
+        throw new Error("Ya existe una bodega con ese nombre.");
+      }
+      warehouse.name = name;
+      warehouse.info = info;
+      warehouse.active = active;
+      return { data };
+    });
+    warehouses = await readWarehouses();
+    renderWarehouseList();
+    setStatus(document.querySelector(`[data-warehouse-status="${warehouseId}"]`), "Bodega actualizada.", "success");
+  } catch (error) {
+    setStatus(status, error.message, "error");
+    button.disabled = false;
+  }
+}
+
+async function deleteProvider(event) {
+  const button = event.target.closest("[data-delete-provider]");
+  if (!button) return;
+  const providerId = button.dataset.deleteProvider;
+  const historyChoice = document.querySelector(`[data-provider-history="${providerId}"]`).value;
+  const provider = providers.find((item) => item.id === providerId);
+  if (!provider) {
+    setStatus(document.querySelector(`[data-provider-delete-status="${providerId}"]`), "La cuenta ya no aparece en los datos actuales. Actualiza la página.", "error");
+    return;
+  }
+  const providerAppointments = appointments.filter((item) => item.providerId === providerId);
+  const removeHistory = historyChoice === "delete";
+  const details = removeHistory
+    ? ` y sus ${providerAppointments.length} citas`
+    : `; sus ${providerAppointments.length} citas se conservarán en el historial`;
+  if (!window.confirm(`¿Eliminar la cuenta @${provider.username}${details}? Esta acción no se puede deshacer.`)) return;
+  const status = document.querySelector(`[data-provider-delete-status="${providerId}"]`);
+  button.disabled = true;
+  setStatus(status, "Eliminando cuenta…");
+  let accountDeleted = false;
+  try {
+    await updateJsonFile(USERS_PATH, (data) => {
+      const before = data.providers.length;
+      data.providers = data.providers.filter((item) => item.id !== providerId);
+      if (data.providers.length === before) throw new Error("No se encontró la cuenta del proveedor.");
+      return { data };
+    });
+    accountDeleted = true;
+    if (removeHistory && providerAppointments.length) {
+      await updateJsonFile(APPOINTMENTS_PATH, (data) => {
+        data.appointments = data.appointments.filter((item) => item.providerId !== providerId);
+        return { data };
+      });
+    }
+    [providers, appointments, warehouses] = await Promise.all([
+      readProviders(),
+      readAppointments(),
+      readWarehouses(),
+    ]);
+    renderProviderList();
+    populateReportProviders();
+    setStatus($("admin-create-status"), `Cuenta @${provider.username} eliminada${removeHistory ? " junto con sus citas" : "; su historial fue conservado"}.`, "success");
+  } catch (error) {
+    if (accountDeleted) {
+      providers = providers.filter((item) => item.id !== providerId);
+      renderProviderList();
+      populateReportProviders();
+      setStatus(status, `La cuenta se eliminó, pero no se pudo completar el cambio de historial: ${error.message}`, "error");
+    } else {
+      setStatus(status, error.message, "error");
+    }
+    button.disabled = false;
+  }
 }
 
 async function loadProviderPreview(provider) {
@@ -1056,11 +1396,24 @@ function bindImageDropzone(dropzone, onFile) {
 }
 
 function populateReportProviders() {
-  const select = $("report-providers");
-  select.replaceChildren();
+  const list = $("report-providers");
+  const selectedIds = new Set(
+    [...list.querySelectorAll('input[name="report-provider"]:checked')].map((input) => input.value),
+  );
+  const wasInitialized = list.dataset.initialized === "true";
+  list.replaceChildren();
   providers.forEach((provider) => {
-    select.add(new Option(`${provider.company} · @${provider.username}`, provider.id));
+    const label = document.createElement("label");
+    label.className = "provider-checkbox-option";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "report-provider";
+    checkbox.value = provider.id;
+    checkbox.checked = !wasInitialized || selectedIds.has(provider.id);
+    label.append(checkbox, document.createTextNode(`${provider.company} · @${provider.username}`));
+    list.append(label);
   });
+  list.dataset.initialized = "true";
 }
 
 async function createProvider(event) {
@@ -1076,8 +1429,8 @@ async function createProvider(event) {
     setStatus(status, "El usuario debe tener 3–60 caracteres: letras sin acento, números, punto, guion o guion bajo.", "error");
     return;
   }
-  if (password.length < 10) {
-    setStatus(status, "La contraseña debe tener al menos 10 caracteres.", "error");
+  if (!password) {
+    setStatus(status, "Escribe la contraseña inicial.", "error");
     return;
   }
   button.disabled = true;
@@ -1125,7 +1478,8 @@ async function createProvider(event) {
 
 function statusLabel(status) {
   if (status === "completed") return "Cumplió";
-  if (status === "not_completed") return "No cumplió";
+  if (status === "not_completed") return "No llegó / No cumplió";
+  if (status === "cancelled") return "Cancelada";
   return "Pendiente";
 }
 
@@ -1150,6 +1504,7 @@ function renderPieChart(values, title) {
     { key: "completed", label: "Cumplidas", color: "#23834b" },
     { key: "notCompleted", label: "No cumplidas", color: "#c33b36" },
     { key: "pending", label: "Pendientes / no clasificadas", color: "#87919b" },
+    { key: "cancelled", label: "Canceladas", color: "#e6b422" },
   ];
   const total = categories.reduce((sum, item) => sum + values[item.key], 0);
   let angle = -Math.PI / 2;
@@ -1252,14 +1607,15 @@ async function renderReport(report) {
           <div class="metric compliance-metric"><span>Cumplimiento evaluado</span>${complianceProgress(row.percentage, `Cumplimiento de ${row.provider.company}`)}</div>
           <div class="metric"><b>${row.completed}</b><span>Cumplidas</span></div>
           <div class="metric"><b>${row.notCompleted}</b><span>No cumplidas</span></div>
-          <div class="metric"><b>${row.pending}</b><span>Pendientes</span></div>
+          <div class="metric"><b>${row.pending}</b><span>Pendientes / no clasificadas</span></div>
+          <div class="metric"><b>${row.cancelled}</b><span>Canceladas (fuera del porcentaje)</span></div>
           <div class="metric"><b>${row.total}</b><span>Total en el rango</span></div>
         </div>
         ${renderPieChart(row, `Resultados de ${row.provider.company}`)}
         <div class="table-wrap">
-          <table><thead><tr><th>Fecha y hora</th><th>Orden de compra</th><th>Título</th><th>Descripción</th><th>Resultado</th><th>Observaciones</th></tr></thead>
+          <table><thead><tr><th>Fecha y hora</th><th>Bodega</th><th>Orden</th><th>Material</th><th>Cantidad</th><th>Descripción</th><th>Resultado</th><th>Apreciaciones</th></tr></thead>
             <tbody>${row.appointments.map((appointment) => `
-              <tr><td>${escapeHTML(formatDateTime(appointment.date, appointment.time))}</td><td>${escapeHTML(appointment.purchaseOrder)}</td><td>${escapeHTML(appointment.title || "—")}</td><td>${escapeHTML(appointment.description || "—")}</td><td>${escapeHTML(statusLabel(appointment.status))}</td><td>${escapeHTML(appointment.observations || "—")}</td></tr>
+              <tr><td>${escapeHTML(formatDateTime(appointment.date, appointment.time))}</td><td>${escapeHTML(appointment.warehouseName || "—")}</td><td>${escapeHTML(appointment.purchaseOrder)}</td><td>${escapeHTML(appointment.material || "—")}</td><td>${escapeHTML(appointment.quantity || "—")}</td><td>${escapeHTML(appointment.description || "—")}</td><td>${escapeHTML(statusLabel(appointment.status))}</td><td>${escapeHTML(appointment.observations || "—")}</td></tr>
             `).join("")}</tbody>
           </table>
         </div>
@@ -1269,12 +1625,13 @@ async function renderReport(report) {
   $("report-output").innerHTML = `
     <h2>Informe de cumplimiento</h2>
     <p><b>Periodo:</b> ${escapeHTML(report.from)} a ${escapeHTML(report.to)} · <b>Zona horaria:</b> Colombia</p>
-    <p class="meta">El cumplimiento se calcula con las citas clasificadas: cumplidas ÷ (cumplidas + no cumplidas). Las pendientes/no clasificadas se incluyen en el total, pero no afectan el porcentaje.</p>
+    <p class="meta">El porcentaje es citas cumplidas ÷ (cumplidas + no cumplidas). Las pendientes no entran al cálculo; las canceladas aparecen en amarillo y tampoco afectan el porcentaje.</p>
     <div class="report-summary">
       <div class="metric compliance-metric"><span>Cumplimiento general</span>${complianceProgress(totals.percentage, "Cumplimiento general del informe")}</div>
       <div class="metric"><b>${totals.completed}</b><span>Citas cumplidas</span></div>
       <div class="metric"><b>${totals.notCompleted}</b><span>Citas no cumplidas</span></div>
       <div class="metric"><b>${totals.pending}</b><span>Pendientes / no clasificadas</span></div>
+      <div class="metric"><b>${totals.cancelled}</b><span>Canceladas (fuera del porcentaje)</span></div>
       <div class="metric"><b>${totals.appointments}</b><span>Total de citas</span></div>
       <div class="metric"><b>${report.rows.length}</b><span>Proveedores incluidos</span></div>
     </div>
@@ -1297,7 +1654,14 @@ async function generateReport(event) {
     setStatus($("report-status"), "Selecciona un rango de fechas válido.", "error");
     return;
   }
-  const providerIds = new Set([...$("report-providers").selectedOptions].map((option) => option.value));
+  const providerIds = new Set(
+    [...$("report-providers").querySelectorAll('input[name="report-provider"]:checked')]
+      .map((input) => input.value),
+  );
+  if (!providerIds.size) {
+    setStatus($("report-status"), "Marca al menos un proveedor para generar el informe.", "error");
+    return;
+  }
   const button = $("report-generate");
   button.disabled = true;
   setStatus($("report-status"), "Actualizando datos y generando informe…");
@@ -1381,11 +1745,44 @@ function bindPageEvents() {
       setStatus($("agenda-login-status"), "");
       initializeAgenda();
     });
-    $("agenda-arrived").addEventListener("submit", submitEvaluation);
+    $("agenda-arrived").addEventListener("click", submitEvaluation);
+    $("agenda-today").addEventListener("click", submitEvaluation);
+    [
+      "agenda-search",
+      "filter-from",
+      "filter-to",
+      "filter-time",
+      "filter-warehouse",
+      "filter-material",
+      "filter-quantity",
+      "filter-status",
+    ].forEach((id) => {
+      $(id).addEventListener(id.includes("search") || id.includes("material") || id.includes("quantity") ? "input" : "change", renderAgenda);
+    });
+    $("filter-time").replaceChildren(new Option("Todas", ""));
+    SLOT_TIMES.forEach((time) => $("filter-time").add(new Option(formatTime12Hour(time), time)));
+    $("agenda-clear-filters").addEventListener("click", () => {
+      [
+        "agenda-search",
+        "filter-from",
+        "filter-to",
+        "filter-material",
+        "filter-quantity",
+      ].forEach((id) => { $(id).value = ""; });
+      $("filter-time").value = "";
+      $("filter-warehouse").value = "";
+      $("filter-status").value = "";
+      renderAgenda();
+    });
     $("agenda-refresh").addEventListener("click", async () => {
       try {
-        [providers, appointments] = await Promise.all([readProviders(), readAppointments()]);
+        [providers, appointments, warehouses] = await Promise.all([
+          readProviders(),
+          readAppointments(),
+          readWarehouses(),
+        ]);
         appointments = sortAppointments(appointments);
+        populateAgendaWarehouseFilter();
         await renderAgenda();
         setStatus($("agenda-status"), "Agenda actualizada.", "success");
       } catch (error) {
@@ -1409,17 +1806,28 @@ function bindPageEvents() {
       }
     });
     $("booking-date").addEventListener("change", refreshAvailableTimes);
+    $("booking-warehouse").addEventListener("change", () => {
+      updateBookingWarehouseInfo();
+      refreshAvailableTimes();
+    });
     $("booking-form").addEventListener("submit", createBooking);
+    $("provider-appointments").addEventListener("click", cancelProviderAppointment);
   }
   if (page === "admin") {
     bindImageDropzone($("new-provider-image-drop"), handleNewProviderImage);
     $("admin-login").addEventListener("submit", submitAdminLogin);
     $("admin-logout").addEventListener("click", logoutAdmin);
     $("provider-create").addEventListener("submit", createProvider);
+    $("provider-list").addEventListener("click", deleteProvider);
+    $("warehouse-create").addEventListener("submit", createWarehouse);
+    $("warehouse-list").addEventListener("submit", saveWarehouse);
     $("report-select-all").addEventListener("click", () => {
-      [...$("report-providers").options].forEach((option) => {
-        option.selected = true;
-      });
+      $("report-providers").querySelectorAll('input[name="report-provider"]')
+        .forEach((input) => { input.checked = true; });
+    });
+    $("report-select-none").addEventListener("click", () => {
+      $("report-providers").querySelectorAll('input[name="report-provider"]')
+        .forEach((input) => { input.checked = false; });
     });
     $("report-form").addEventListener("submit", generateReport);
     $("report-print").addEventListener("click", () => window.print());

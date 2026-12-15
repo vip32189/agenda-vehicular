@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#102a43">
   <link rel="icon" type="image/png" href="../assets/nestle-vehicle-logo.png">
   <title>Agenda Proveedores</title>
-  <link rel="stylesheet" href="../styles.css?v=12">
-  <script type="module" src="../app.js?v=11"></script>
+  <link rel="stylesheet" href="../styles.css?v=14">
+  <script type="module" src="../app.js?v=13"></script>
 </head>
 <body data-page="providers">
   <header class="topbar"><div class="topbar-inner"><a class="brand" href="../" aria-label="Agenda Vehicular"><img src="../assets/nestle-vehicle-logo.png" alt="Nestlé Agenda Vehicular"></a></div></header>
@@ -22,16 +22,19 @@
       <div class="card row"><div class="grow"><h2 id="provider-greeting"></h2><p id="provider-company" class="muted"></p></div><button id="provider-logout" class="button secondary" type="button">Cerrar sesión</button></div>
       <section class="card stack">
         <h2>Agendar una llegada</h2>
-        <p class="muted">Fechas desde dentro de 7 días; no se permiten domingos. Horarios cada dos horas, de 6:00 a. m. a 6:00 p. m. Cada horario solo puede reservarse una vez.</p>
+        <p class="muted">Elige primero la bodega. Cada bodega tiene horarios independientes. Fechas desde dentro de 7 días; no se permiten domingos. Horarios cada dos horas, de 6:00 a. m. a 6:00 p. m.</p>
         <form id="booking-form" class="form-grid">
+          <div><label for="booking-warehouse">Bodega de destino</label><select id="booking-warehouse" required><option value="">Selecciona una bodega</option></select><p id="booking-warehouse-info" class="meta"></p></div>
           <div class="row"><div><label for="booking-date">Día de llegada</label><input id="booking-date" type="date" required></div><div><label for="booking-time">Hora de llegada</label><select id="booking-time" required><option value="">Selecciona fecha primero</option></select></div></div>
           <div><label for="booking-order">Orden de compra</label><input id="booking-order" required maxlength="100" autocomplete="off"></div>
           <div><label for="booking-title">Título <span class="muted">(opcional)</span></label><input id="booking-title" maxlength="120" autocomplete="off" placeholder="Ej. Entrega de materiales"></div>
-          <div><label for="booking-description">Descripción <span class="muted">(opcional)</span></label><textarea id="booking-description" maxlength="1500" placeholder="Agrega detalles para identificar la llegada"></textarea></div>
+          <div><label for="booking-description">Descripción</label><textarea id="booking-description" required maxlength="1500" placeholder="Describe la llegada"></textarea></div>
+          <div class="row"><div><label for="booking-material">Material</label><input id="booking-material" required maxlength="150" autocomplete="off"></div><div><label for="booking-quantity">Cantidad</label><input id="booking-quantity" required maxlength="100" autocomplete="off" placeholder="Ej. 20 cajas"></div></div>
           <button class="button primary">Guardar reserva</button><p id="booking-status" class="status" role="status" aria-live="polite"></p>
         </form>
       </section>
       <section class="card"><h2>Mis próximas llegadas</h2><div id="provider-appointments" class="list"></div></section>
+      <section class="card"><h2>Historial de mis citas</h2><div id="provider-history" class="list"></div></section>
     </section>
   </main>
   <footer>Agenda Proveedores</footer>

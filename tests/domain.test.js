@@ -6,9 +6,13 @@ import {
   firstBookableDate,
   formatTime12Hour,
   getComplianceReport,
+  hasAppointmentGraceEnded,
   isAppointmentDue,
+  isAppointmentInTodayWindow,
   isBookableDate,
   isSunday,
+  canCancelAppointment,
+  isWarehouseSlotAvailable,
   normalizeGitHubToken,
 } from "../domain.js";
 
@@ -51,22 +55,51 @@ test("appointments become evaluable at their scheduled minute in Colombia time",
   assert.equal(isAppointmentDue({ ...appointment, date: "invalid" }, new Date()), false);
 });
 
-test("compliance excludes pending appointments from provider and overall percentages", () => {
+test("today's highlighted appointment stays visible through its two-hour grace period", () => {
+  const appointment = { date: "2026-12-15", time: "06:00", status: "pending" };
+  assert.equal(isAppointmentInTodayWindow(appointment, new Date("2026-12-15T11:00:00.000Z")), true);
+  assert.equal(hasAppointmentGraceEnded(appointment, new Date("2026-12-15T12:59:59.999Z")), false);
+  assert.equal(isAppointmentInTodayWindow(appointment, new Date("2026-12-15T13:00:00.000Z")), false);
+  assert.equal(hasAppointmentGraceEnded(appointment, new Date("2026-12-15T13:00:00.000Z")), true);
+});
+
+test("providers can cancel only pending appointments at least 24 hours ahead", () => {
+  const appointment = { date: "2026-12-21", time: "12:00", status: "pending" };
+  assert.equal(canCancelAppointment(appointment, new Date("2026-12-20T16:59:59.999Z")), true);
+  assert.equal(canCancelAppointment(appointment, new Date("2026-12-20T17:00:00.000Z")), true);
+  assert.equal(canCancelAppointment(appointment, new Date("2026-12-20T17:00:00.001Z")), false);
+  assert.equal(canCancelAppointment({ ...appointment, status: "completed" }, new Date("2026-12-19T00:00:00Z")), false);
+});
+
+test("warehouse bookings block only the same active warehouse, date, and time", () => {
+  const appointments = [
+    { warehouseId: "north", date: "2026-12-21", time: "08:00", status: "pending" },
+    { warehouseId: "north", date: "2026-12-21", time: "10:00", status: "cancelled" },
+  ];
+  assert.equal(isWarehouseSlotAvailable(appointments, "north", "2026-12-21", "08:00"), false);
+  assert.equal(isWarehouseSlotAvailable(appointments, "south", "2026-12-21", "08:00"), true);
+  assert.equal(isWarehouseSlotAvailable(appointments, "north", "2026-12-21", "10:00"), true);
+});
+
+test("compliance excludes pending and cancelled appointments from its percentage", () => {
   const report = getComplianceReport(
     [
       { providerId: "p1", date: "2026-12-21", time: "08:00", status: "completed" },
       { providerId: "p1", date: "2026-12-22", time: "08:00", status: "not_completed" },
       { providerId: "p1", date: "2026-12-23", time: "08:00", status: "pending" },
+      { providerId: "p1", date: "2026-12-24", time: "08:00", status: "cancelled" },
     ],
     [{ id: "p1", username: "ana", company: "Empresa" }],
     "2026-12-21",
-    "2026-12-23",
+    "2026-12-24",
     new Set(),
   );
   assert.equal(report.rows[0].percentage, 50);
   assert.equal(report.rows[0].pending, 1);
+  assert.equal(report.rows[0].cancelled, 1);
   assert.equal(report.totals.percentage, 50);
-  assert.equal(report.totals.appointments, 3);
+  assert.equal(report.totals.cancelled, 1);
+  assert.equal(report.totals.appointments, 4);
 });
 
 test("compliance report includes selected providers with no appointments", () => {

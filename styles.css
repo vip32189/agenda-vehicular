@@ -118,7 +118,24 @@ th { background: #f0f4f6; }
 .provider-image-upload { flex: 1; }
 .home-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-top: 24px; }
 .home-link { display: block; border: 1px solid #dfe6eb; border-radius: 14px; padding: 20px; color: #17212b; text-decoration: none; background: white; }
+.home-link h2 { color: #102a43; }
+.home-link p { color: #526170; margin-bottom: 0; }
 .home-link:hover { border-color: #087c71; transform: translateY(-1px); }
+.today-panel { position: relative; border: 2px solid transparent; background: linear-gradient(#fff, #fff) padding-box, radial-gradient(ellipse, #111 32%, #111a 58%, transparent 82%) border-box; box-shadow: 0 8px 26px #102a4330; }
+.today-panel::before { content: ""; position: absolute; z-index: -1; inset: -12px; border-radius: 20px; background: radial-gradient(ellipse, #0003 0%, transparent 72%); filter: blur(7px); pointer-events: none; }
+.today-panel .appointment-card { border-color: #bcc7d0; }
+.agenda-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+.form-label { display: block; font-weight: 650; }
+.provider-checkbox-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; max-height: 260px; overflow-y: auto; padding: 10px; border: 1px solid #b9c5cf; border-radius: 8px; background: #f8fafb; }
+.provider-checkbox-option { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px; border: 1px solid #e0e6ea; border-radius: 7px; background: white; font-weight: 500; cursor: pointer; }
+.provider-checkbox-option input { width: auto; margin: 0; }
+.warehouse-info { padding: 10px 12px; border-radius: 8px; background: #eef5f7; color: #526170; white-space: pre-wrap; }
+.appointment-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.status-pill-cancelled { background: #fff0c2; color: #775600; }
+.status-pill-not-completed { background: #fbe4e2; color: #8d2824; }
+.provider-delete-controls { display: grid; grid-template-columns: minmax(180px, 1fr) auto; gap: 8px; align-items: end; margin-top: 12px; }
+.warehouse-row { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(200px, 2fr) auto auto; gap: 10px; align-items: end; }
+.warehouse-row input[type="checkbox"] { width: auto; }
 footer { padding: 24px; text-align: center; color: #637280; font-size: .85rem; }
 .hidden { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
@@ -129,6 +146,8 @@ footer { padding: 24px; text-align: center; color: #637280; font-size: .85rem; }
   .token-row { align-items: stretch; flex-direction: column; }
   .item-head { flex-direction: column; }
   .appointment-summary { flex-direction: column; }
+  .provider-delete-controls, .warehouse-row { grid-template-columns: 1fr; }
+  .today-panel { margin-inline: 4px; }
 }
 
 @media print {

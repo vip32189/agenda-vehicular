@@ -68,6 +68,43 @@ export function isAppointmentDue(appointment, now = new Date()) {
   return `${appointment.date}T${appointment.time}` <= currentDateTime;
 }
 
+export function isAppointmentInTodayWindow(appointment, now = new Date()) {
+  if (!isValidDateString(appointment.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(appointment.time)) {
+    return false;
+  }
+  if (appointment.date !== bogotaDate(now)) return false;
+  // Keep the appointment in today's highlighted panel until exactly two hours after its scheduled time.
+  const graceEnd = new Date(`${appointment.date}T${appointment.time}:00-05:00`).getTime() + 2 * 60 * 60 * 1000;
+  return now.getTime() < graceEnd;
+}
+
+export function hasAppointmentGraceEnded(appointment, now = new Date()) {
+  if (!isValidDateString(appointment.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(appointment.time)) {
+    return false;
+  }
+  const graceEnd = new Date(`${appointment.date}T${appointment.time}:00-05:00`).getTime() + 2 * 60 * 60 * 1000;
+  return now.getTime() >= graceEnd;
+}
+
+export function canCancelAppointment(appointment, now = new Date()) {
+  if (!isValidDateString(appointment.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(appointment.time)) {
+    return false;
+  }
+  if (appointment.status !== "pending") return false;
+  // Use elapsed hours, not calendar-day boundaries, so cancellation always requires a full 24 hours.
+  const appointmentTime = new Date(`${appointment.date}T${appointment.time}:00-05:00`).getTime();
+  return appointmentTime - now.getTime() >= 24 * 60 * 60 * 1000;
+}
+
+export function isWarehouseSlotAvailable(appointments, warehouseId, date, time) {
+  return !appointments.some((appointment) =>
+    appointment.warehouseId === warehouseId
+    && appointment.date === date
+    && appointment.time === time
+    && appointment.status !== "cancelled",
+  );
+}
+
 export function formatTime12Hour(time) {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
   if (!match) return time;
@@ -101,9 +138,11 @@ export function getComplianceReport(appointments, providers, from, to, providerI
     .map((providerId) => {
       const providerAppointments = selected.filter((item) => item.providerId === providerId);
       // Pending appointments are not failures and must not affect the compliance percentage.
-      const evaluated = providerAppointments.filter((item) => item.status !== "pending");
-      const completed = evaluated.filter((item) => item.status === "completed").length;
-      const notCompleted = evaluated.length - completed;
+      const completed = providerAppointments.filter((item) => item.status === "completed").length;
+      const notCompleted = providerAppointments.filter((item) => item.status === "not_completed").length;
+      const cancelled = providerAppointments.filter((item) => item.status === "cancelled").length;
+      const pending = providerAppointments.length - completed - notCompleted - cancelled;
+      const evaluated = completed + notCompleted;
       return {
         provider: providerMap.get(providerId) ?? {
           id: providerId,
@@ -114,8 +153,9 @@ export function getComplianceReport(appointments, providers, from, to, providerI
         total: providerAppointments.length,
         completed,
         notCompleted,
-        pending: providerAppointments.length - evaluated.length,
-        percentage: evaluated.length ? (completed / evaluated.length) * 100 : null,
+        pending,
+        cancelled,
+        percentage: evaluated ? (completed / evaluated) * 100 : null,
         appointments: sortAppointments(providerAppointments),
       };
     })
@@ -124,16 +164,18 @@ export function getComplianceReport(appointments, providers, from, to, providerI
   const totalCompleted = rows.reduce((total, row) => total + row.completed, 0);
   const totalNotCompleted = rows.reduce((total, row) => total + row.notCompleted, 0);
   const totalPending = rows.reduce((total, row) => total + row.pending, 0);
+  const totalCancelled = rows.reduce((total, row) => total + row.cancelled, 0);
   const evaluatedTotal = totalCompleted + totalNotCompleted;
   return {
     from,
     to,
     rows,
     totals: {
-      appointments: totalCompleted + totalNotCompleted + totalPending,
+      appointments: totalCompleted + totalNotCompleted + totalPending + totalCancelled,
       completed: totalCompleted,
       notCompleted: totalNotCompleted,
       pending: totalPending,
+      cancelled: totalCancelled,
       percentage: evaluatedTotal ? (totalCompleted / evaluatedTotal) * 100 : null,
     },
   };

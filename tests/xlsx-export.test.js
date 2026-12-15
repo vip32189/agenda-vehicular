@@ -21,7 +21,7 @@ function unzipStored(bytes) {
 
 test("report export creates a valid workbook with summary and appointment sheets", () => {
   const workbook = createReportXlsx({
-    totals: { appointments: 2, completed: 1, notCompleted: 0, pending: 1, percentage: 100 },
+    totals: { appointments: 2, completed: 1, notCompleted: 0, pending: 1, cancelled: 0, percentage: 100 },
     rows: [
       {
         provider: { company: "Empresa & Hijos", username: "demo01" },
@@ -29,6 +29,7 @@ test("report export creates a valid workbook with summary and appointment sheets
         completed: 1,
         notCompleted: 0,
         pending: 1,
+        cancelled: 0,
         percentage: 100,
         appointments: [{
           date: "2026-12-14",
@@ -46,6 +47,7 @@ test("report export creates a valid workbook with summary and appointment sheets
         completed: 0,
         notCompleted: 0,
         pending: 0,
+        cancelled: 0,
         percentage: null,
         appointments: [],
       },
@@ -59,9 +61,9 @@ test("report export creates a valid workbook with summary and appointment sheets
   assert.match(files.get("xl/worksheets/sheet1.xml"), /Empresa &amp; Hijos/);
   assert.match(files.get("xl/worksheets/sheet1.xml"), /<t>Sin datos evaluados<\/t>/);
   assert.match(files.get("xl/worksheets/sheet1.xml"), /<v>1<\/v>/);
-  assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="G2"><v>100<\/v><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="G3"><v>100<\/v><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="G4" t="inlineStr"><is><t>Sin datos evaluados<\/t><\/is><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="F2" t="inlineStr"><is><t>=no es fórmula<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="H2"><v>100<\/v><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="H3"><v>100<\/v><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="H4" t="inlineStr"><is><t>Sin datos evaluados<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="I2" t="inlineStr"><is><t>=no es fórmula<\/t><\/is><\/c>/);
   assert.match(files.get("xl/worksheets/sheet2.xml"), /Pendiente/);
 });

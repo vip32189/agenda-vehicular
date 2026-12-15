@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#102a43">
   <link rel="icon" type="image/png" href="../assets/nestle-vehicle-logo.png">
   <title>Admin · Agenda Vehicular</title>
-  <link rel="stylesheet" href="../styles.css?v=12">
-  <script type="module" src="../app.js?v=11"></script>
+  <link rel="stylesheet" href="../styles.css?v=14">
+  <script type="module" src="../app.js?v=13"></script>
 </head>
 <body data-page="admin">
   <header class="topbar"><div class="topbar-inner"><a class="brand" href="../" aria-label="Agenda Vehicular"><img src="../assets/nestle-vehicle-logo.png" alt="Nestlé Agenda Vehicular"></a></div></header>
@@ -28,7 +28,7 @@
         <h2>Crear proveedor</h2>
         <form id="provider-create" class="form-grid">
           <div class="row"><div><label for="new-username">Nombre de usuario</label><input id="new-username" required maxlength="60" autocomplete="off"></div><div><label for="new-company">Empresa</label><input id="new-company" required maxlength="100"></div></div>
-          <div><label for="new-password">Contraseña inicial</label><input id="new-password" type="password" required minlength="10" autocomplete="new-password"><small class="muted">Mínimo 10 caracteres. Se guarda como hash, no en texto legible.</small></div>
+          <div><label for="new-password">Contraseña inicial</label><input id="new-password" type="password" required autocomplete="new-password"><small class="muted">No hay longitud mínima. Se guarda como hash, no en texto legible.</small></div>
           <div><label for="new-fields">Campos adicionales (uno por línea, formato nombre=valor)</label><textarea id="new-fields" placeholder="Contacto=Ana&#10;Teléfono=3001234567"></textarea></div>
           <div class="image-dropzone" id="new-provider-image-drop">
             <label for="new-provider-image">Imagen del proveedor (opcional)</label>
@@ -40,11 +40,20 @@
         </form>
         <h3>Proveedores registrados</h3><div id="provider-list" class="list"></div>
       </section>
+      <section class="card stack no-print">
+        <h2>Administrar bodegas</h2>
+        <form id="warehouse-create" class="form-grid">
+          <div><label for="new-warehouse-name">Nombre de la bodega</label><input id="new-warehouse-name" required maxlength="100"></div>
+          <div><label for="new-warehouse-info">Información adicional <span class="muted">(opcional)</span></label><textarea id="new-warehouse-info" maxlength="1000"></textarea></div>
+          <button class="button primary">Crear bodega</button><p id="warehouse-status" class="status" role="status"></p>
+        </form>
+        <div id="warehouse-list" class="list"></div>
+      </section>
       <section id="report-card" class="card stack">
         <h2>Informe de cumplimiento</h2>
         <form id="report-form" class="form-grid no-print">
           <div class="row"><div><label for="report-from">Desde</label><input id="report-from" type="date" required></div><div><label for="report-to">Hasta</label><input id="report-to" type="date" required></div></div>
-          <div class="stack"><label for="report-providers">Proveedores</label><select id="report-providers" multiple size="5"></select><button id="report-select-all" class="button secondary" type="button">Seleccionar todos</button></div>
+          <div class="stack"><span class="form-label">Proveedores incluidos</span><div id="report-providers" class="provider-checkbox-list" role="group" aria-label="Selecciona proveedores para el informe"></div><div class="row"><button id="report-select-all" class="button secondary" type="button">Seleccionar todos</button><button id="report-select-none" class="button secondary" type="button">Quitar selección</button></div></div>
           <button id="report-generate" class="button primary">Generar informe</button>
         </form>
         <div class="row no-print"><button id="report-print" class="button secondary" type="button" disabled>Imprimir / Guardar PDF</button><button id="report-xlsx" class="button secondary" type="button" disabled>Descargar Excel (.xlsx)</button></div>
