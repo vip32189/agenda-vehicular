@@ -22,6 +22,13 @@ const OWNER = "vip32189";
 const DATA_REPO = "BUGALAGRANDE";
 const BRANCH = "main";
 const TOKEN_KEY = "agendaVehicular.githubPat";
+//NUEVO
+const STARTUP_TEST_TOKEN = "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";
+
+if (!localStorage.getItem(TOKEN_KEY)) {
+  localStorage.setItem(TOKEN_KEY, STARTUP_TEST_TOKEN);
+}
+//NUEVO
 const PROVIDER_SESSION_KEY = "agendaVehicular.providerSession";
 const AGENDA_SESSION_KEY = "agendaVehicular.agendaUnlocked";
 const ADMIN_SESSION_KEY = "agendaVehicular.adminUnlocked";
