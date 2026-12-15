@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#102a43">
   <link rel="icon" type="image/png" href="../assets/nestle-vehicle-logo.png">
   <title>Agenda Vehicular · Llegadas</title>
-  <link rel="stylesheet" href="../styles.css?v=14">
-  <script type="module" src="../app.js?v=13"></script>
+  <link rel="stylesheet" href="../styles.css?v=15">
+  <script type="module" src="../app.js?v=14"></script>
 </head>
 <body data-page="agenda">
   <header class="topbar"><div class="topbar-inner"><a class="brand" href="../" aria-label="Agenda Vehicular"><img src="../assets/nestle-vehicle-logo.png" alt="Nestlé Agenda Vehicular"></a></div></header>
@@ -19,10 +19,24 @@
       <form id="agenda-login" class="form-grid"><div><label for="agenda-passcode">Clave</label><input id="agenda-passcode" type="password" autocomplete="current-password" required></div><button class="button primary">Entrar</button><p id="agenda-login-status" class="status" role="status"></p></form>
     </section>
     <section id="agenda-panel" class="hidden stack">
-      <div class="row no-print"><h2 class="grow">Llegadas</h2><button id="agenda-refresh" class="button secondary" type="button">Actualizar</button><button id="agenda-lock" class="button secondary" type="button">Cerrar sesión</button></div>
+      <div class="row no-print agenda-header">
+        <h2 class="grow">Llegadas</h2>
+        <div class="agenda-toolbar-actions">
+          <button id="agenda-search-toggle" class="button secondary agenda-icon-button" type="button" aria-label="Mostrar búsqueda" title="Buscar en la agenda" aria-expanded="false" aria-controls="agenda-search-panel">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"></circle><path d="m15.5 15.5 4.2 4.2"></path></svg>
+          </button>
+          <button id="agenda-filter-toggle" class="button secondary agenda-icon-button" type="button" aria-label="Mostrar filtros" title="Filtrar citas" aria-expanded="false" aria-controls="agenda-filter-panel">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.1v5.2l-3.6 1.8v-7z"></path></svg>
+          </button>
+          <button id="agenda-refresh" class="button secondary" type="button">Actualizar</button>
+          <button id="agenda-lock" class="button secondary" type="button">Cerrar sesión</button>
+        </div>
+      </div>
       <section id="today-panel" class="card stack today-panel"><h2>Citas de hoy</h2><p class="muted">Destacamos las citas de hoy hasta dos horas después de su horario.</p><div id="agenda-today" class="list"></div></section>
-      <section class="card stack no-print"><h2>Buscar y filtrar</h2><div class="agenda-filters">
+      <section id="agenda-search-panel" class="card stack no-print agenda-search-panel hidden">
         <div><label for="agenda-search">Buscar en todos los datos</label><input id="agenda-search" type="search" placeholder="Proveedor, orden, bodega, material…"></div>
+      </section>
+      <section id="agenda-filter-panel" class="card stack no-print hidden"><h2>Filtros</h2><div class="agenda-filters">
         <div><label for="filter-from">Desde</label><input id="filter-from" type="date"></div>
         <div><label for="filter-to">Hasta</label><input id="filter-to" type="date"></div>
         <div><label for="filter-time">Hora</label><select id="filter-time"><option value="">Todas</option></select></div>

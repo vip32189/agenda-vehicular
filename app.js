@@ -689,6 +689,10 @@ function filterAgendaAppointments() {
   const material = $("filter-material").value.trim().toLocaleLowerCase();
   const quantity = $("filter-quantity").value.trim().toLocaleLowerCase();
   const status = $("filter-status").value;
+  $("agenda-search-toggle").classList.toggle("has-value", Boolean(search));
+  $("agenda-filter-toggle").classList.toggle("has-value", Boolean(
+    from || to || time || warehouseId || material || quantity || status,
+  ));
   const providerById = new Map(providers.map((provider) => [provider.id, provider]));
   return appointments.filter((appointment) => {
     const provider = providerById.get(appointment.providerId);
@@ -1747,6 +1751,24 @@ function bindPageEvents() {
     });
     $("agenda-arrived").addEventListener("click", submitEvaluation);
     $("agenda-today").addEventListener("click", submitEvaluation);
+    $("agenda-search-toggle").addEventListener("click", () => {
+      const panel = $("agenda-search-panel");
+      const button = $("agenda-search-toggle");
+      const isOpening = panel.classList.contains("hidden");
+      panel.classList.toggle("hidden", !isOpening);
+      button.setAttribute("aria-expanded", String(isOpening));
+      button.setAttribute("aria-label", isOpening ? "Ocultar búsqueda" : "Mostrar búsqueda");
+      if (isOpening) $("agenda-search").focus();
+    });
+    $("agenda-filter-toggle").addEventListener("click", () => {
+      const panel = $("agenda-filter-panel");
+      const button = $("agenda-filter-toggle");
+      const isOpening = panel.classList.contains("hidden");
+      panel.classList.toggle("hidden", !isOpening);
+      button.setAttribute("aria-expanded", String(isOpening));
+      button.setAttribute("aria-label", isOpening ? "Ocultar filtros" : "Mostrar filtros");
+      if (isOpening) $("filter-from").focus();
+    });
     [
       "agenda-search",
       "filter-from",

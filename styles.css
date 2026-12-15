@@ -125,6 +125,14 @@ th { background: #f0f4f6; }
 .today-panel::before { content: ""; position: absolute; z-index: -1; inset: -12px; border-radius: 20px; background: radial-gradient(ellipse, #0003 0%, transparent 72%); filter: blur(7px); pointer-events: none; }
 .today-panel .appointment-card { border-color: #bcc7d0; }
 .agenda-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+.agenda-header { justify-content: space-between; }
+.agenda-header > .grow { flex: 1 1 auto; }
+.agenda-toolbar-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; margin-left: auto; }
+.agenda-icon-button { position: relative; width: 42px; min-width: 42px; height: 42px; padding: 9px; }
+.agenda-icon-button svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.agenda-icon-button[aria-expanded="true"], .agenda-icon-button.has-value { color: #075e57; background: #d7efeb; }
+.agenda-icon-button.has-value::after { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border: 1px solid white; border-radius: 50%; background: #087c71; content: ""; }
+.agenda-search-panel { grid-template-columns: minmax(220px, 520px); }
 .form-label { display: block; font-weight: 650; }
 .provider-checkbox-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; max-height: 260px; overflow-y: auto; padding: 10px; border: 1px solid #b9c5cf; border-radius: 8px; background: #f8fafb; }
 .provider-checkbox-option { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px; border: 1px solid #e0e6ea; border-radius: 7px; background: white; font-weight: 500; cursor: pointer; }
@@ -146,6 +154,9 @@ footer { padding: 24px; text-align: center; color: #637280; font-size: .85rem; }
   .token-row { align-items: stretch; flex-direction: column; }
   .item-head { flex-direction: column; }
   .appointment-summary { flex-direction: column; }
+  .agenda-header { align-items: flex-start; }
+  .agenda-toolbar-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .agenda-toolbar-actions > button:not(.agenda-icon-button) { flex: 1 1 auto; }
   .provider-delete-controls, .warehouse-row { grid-template-columns: 1fr; }
   .today-panel { margin-inline: 4px; }
 }
