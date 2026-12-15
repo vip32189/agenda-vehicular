@@ -147,7 +147,7 @@ function reportRows(report) {
     ]),
   ];
   const appointments = [
-    ["Empresa", "Usuario", "Fecha", "Hora", "Bodega", "Orden de compra", "Material", "Cantidad", "Título", "Descripción", "Resultado", "Apreciaciones"],
+    ["Empresa", "Usuario", "Fecha", "Hora", "Bodega", "Orden de compra", "Material", "Cantidad", "Placa del vehículo", "Título", "Descripción", "Resultado", "Apreciaciones"],
     ...report.rows.flatMap((row) => row.appointments.map((appointment) => [
       row.provider.company,
       row.provider.username,
@@ -157,6 +157,7 @@ function reportRows(report) {
       appointment.purchaseOrder,
       appointment.material,
       appointment.quantity,
+      appointment.vehiclePlate,
       appointment.title,
       appointment.description,
       appointment.status === "completed" ? "Cumplió"

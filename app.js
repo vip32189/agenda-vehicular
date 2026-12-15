@@ -744,6 +744,7 @@ function renderAgendaAppointmentList(items, emptyMessage, { allowAttendance = fa
             <p><b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p>
             ${appointment.warehouseInfo ? `<p class="warehouse-info">${escapeHTML(appointment.warehouseInfo)}</p>` : ""}
             <p><b>Material:</b> ${escapeHTML(appointment.material || "No especificado")} · <b>Cantidad:</b> ${escapeHTML(appointment.quantity || "No especificada")}</p>
+            <p><b>Placa del vehículo:</b> ${escapeHTML(appointment.vehiclePlate || "No especificada")}</p>
             ${appointment.title ? `<p><b>Título:</b> ${escapeHTML(appointment.title)}</p>` : ""}
             <p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description || "No especificada")}</p>
             ${renderCustomFields(appointment.providerFields)}
@@ -875,7 +876,7 @@ function renderProviderAppointments(provider) {
   $("provider-appointments").innerHTML = upcoming.length
     ? upcoming.map((appointment) => `
       <article class="item">
-        <div class="item-head"><div><h3>${escapeHTML(appointment.title || formatDateTime(appointment.date, appointment.time))}</h3><p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p><p><b>Orden:</b> ${escapeHTML(appointment.purchaseOrder)} · <b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p><p><b>Material:</b> ${escapeHTML(appointment.material || "No especificado")} · <b>Cantidad:</b> ${escapeHTML(appointment.quantity || "No especificada")}</p><p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description || "No especificada")}</p></div><span class="pill">Agendada</span></div>
+        <div class="item-head"><div><h3>${escapeHTML(appointment.title || formatDateTime(appointment.date, appointment.time))}</h3><p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p><p><b>Orden:</b> ${escapeHTML(appointment.purchaseOrder)} · <b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p><p><b>Material:</b> ${escapeHTML(appointment.material || "No especificado")} · <b>Cantidad:</b> ${escapeHTML(appointment.quantity || "No especificada")}</p><p><b>Placa del vehículo:</b> ${escapeHTML(appointment.vehiclePlate || "No especificada")}</p><p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description || "No especificada")}</p></div><span class="pill">Agendada</span></div>
         ${canCancelAppointment(appointment) ? `<button class="button danger" type="button" data-cancel-appointment="${escapeHTML(appointment.id)}">Cancelar cita</button>` : ""}
       </article>
     `).join("")
@@ -887,7 +888,7 @@ function renderProviderAppointments(provider) {
   $("provider-history").innerHTML = history.length
     ? history.map((appointment) => `
       <article class="item">
-        <div class="item-head"><div><h3>${escapeHTML(appointment.title || formatDateTime(appointment.date, appointment.time))}</h3><p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p><p><b>Orden:</b> ${escapeHTML(appointment.purchaseOrder)} · <b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p><p><b>Material:</b> ${escapeHTML(appointment.material || "No especificado")} · <b>Cantidad:</b> ${escapeHTML(appointment.quantity || "No especificada")}</p><p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description || "No especificada")}</p>${appointment.observations ? `<p class="observation"><b>Apreciaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}</div><span class="pill ${appointment.status === "cancelled" ? "status-pill-cancelled" : appointment.status === "not_completed" ? "status-pill-not-completed" : ""}">${statusLabel(appointment.status)}</span></div>
+        <div class="item-head"><div><h3>${escapeHTML(appointment.title || formatDateTime(appointment.date, appointment.time))}</h3><p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p><p><b>Orden:</b> ${escapeHTML(appointment.purchaseOrder)} · <b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p><p><b>Material:</b> ${escapeHTML(appointment.material || "No especificado")} · <b>Cantidad:</b> ${escapeHTML(appointment.quantity || "No especificada")}</p><p><b>Placa del vehículo:</b> ${escapeHTML(appointment.vehiclePlate || "No especificada")}</p><p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description || "No especificada")}</p>${appointment.observations ? `<p class="observation"><b>Apreciaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}</div><span class="pill ${appointment.status === "cancelled" ? "status-pill-cancelled" : appointment.status === "not_completed" ? "status-pill-not-completed" : ""}">${statusLabel(appointment.status)}</span></div>
       </article>
     `).join("")
     : '<div class="empty">Todavía no tienes citas pasadas o canceladas.</div>';
@@ -968,6 +969,7 @@ async function createBooking(event) {
   const description = $("booking-description").value.trim();
   const material = $("booking-material").value.trim();
   const quantity = $("booking-quantity").value.trim();
+  const vehiclePlate = $("booking-plate").value.trim();
   const warehouse = warehouses.find((item) => item.id === warehouseId && item.active !== false);
   if (!warehouse) {
     setStatus(status, "Selecciona una bodega activa.", "error");
@@ -981,8 +983,8 @@ async function createBooking(event) {
     setStatus(status, "Elige uno de los horarios disponibles.", "error");
     return;
   }
-  if (!purchaseOrder || !description || !material || !quantity) {
-    setStatus(status, "Completa la orden, descripción, material y cantidad.", "error");
+  if (!purchaseOrder || !description || !material || !quantity || !vehiclePlate) {
+    setStatus(status, "Completa la orden, descripción, material, cantidad y placa del vehículo.", "error");
     return;
   }
   button.disabled = true;
@@ -1002,6 +1004,7 @@ async function createBooking(event) {
       description,
       material,
       quantity,
+      vehiclePlate,
       date,
       time,
       status: "pending",
@@ -1617,9 +1620,9 @@ async function renderReport(report) {
         </div>
         ${renderPieChart(row, `Resultados de ${row.provider.company}`)}
         <div class="table-wrap">
-          <table><thead><tr><th>Fecha y hora</th><th>Bodega</th><th>Orden</th><th>Material</th><th>Cantidad</th><th>Descripción</th><th>Resultado</th><th>Apreciaciones</th></tr></thead>
+          <table><thead><tr><th>Fecha y hora</th><th>Bodega</th><th>Orden</th><th>Material</th><th>Cantidad</th><th>Placa del vehículo</th><th>Descripción</th><th>Resultado</th><th>Apreciaciones</th></tr></thead>
             <tbody>${row.appointments.map((appointment) => `
-              <tr><td>${escapeHTML(formatDateTime(appointment.date, appointment.time))}</td><td>${escapeHTML(appointment.warehouseName || "—")}</td><td>${escapeHTML(appointment.purchaseOrder)}</td><td>${escapeHTML(appointment.material || "—")}</td><td>${escapeHTML(appointment.quantity || "—")}</td><td>${escapeHTML(appointment.description || "—")}</td><td>${escapeHTML(statusLabel(appointment.status))}</td><td>${escapeHTML(appointment.observations || "—")}</td></tr>
+              <tr><td>${escapeHTML(formatDateTime(appointment.date, appointment.time))}</td><td>${escapeHTML(appointment.warehouseName || "—")}</td><td>${escapeHTML(appointment.purchaseOrder)}</td><td>${escapeHTML(appointment.material || "—")}</td><td>${escapeHTML(appointment.quantity || "—")}</td><td>${escapeHTML(appointment.vehiclePlate || "—")}</td><td>${escapeHTML(appointment.description || "—")}</td><td>${escapeHTML(statusLabel(appointment.status))}</td><td>${escapeHTML(appointment.observations || "—")}</td></tr>
             `).join("")}</tbody>
           </table>
         </div>

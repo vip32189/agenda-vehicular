@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="../assets/nestle-vehicle-logo.png">
   <title>Agenda Proveedores</title>
   <link rel="stylesheet" href="../styles.css?v=14">
-  <script type="module" src="../app.js?v=13"></script>
+  <script type="module" src="../app.js?v=15"></script>
 </head>
 <body data-page="providers">
   <header class="topbar"><div class="topbar-inner"><a class="brand" href="../" aria-label="Agenda Vehicular"><img src="../assets/nestle-vehicle-logo.png" alt="Nestlé Agenda Vehicular"></a></div></header>
@@ -30,6 +30,7 @@
           <div><label for="booking-title">Título <span class="muted">(opcional)</span></label><input id="booking-title" maxlength="120" autocomplete="off" placeholder="Ej. Entrega de materiales"></div>
           <div><label for="booking-description">Descripción</label><textarea id="booking-description" required maxlength="1500" placeholder="Describe la llegada"></textarea></div>
           <div class="row"><div><label for="booking-material">Material</label><input id="booking-material" required maxlength="150" autocomplete="off"></div><div><label for="booking-quantity">Cantidad</label><input id="booking-quantity" required maxlength="100" autocomplete="off" placeholder="Ej. 20 cajas"></div></div>
+          <div><label for="booking-plate">Placa del vehículo</label><input id="booking-plate" required maxlength="20" autocomplete="off" placeholder="Ej. ABC123"></div>
           <button class="button primary">Guardar reserva</button><p id="booking-status" class="status" role="status" aria-live="polite"></p>
         </form>
       </section>

@@ -35,6 +35,7 @@ test("report export creates a valid workbook with summary and appointment sheets
           date: "2026-12-14",
           time: "08:00",
           purchaseOrder: "OC-1",
+          vehiclePlate: "ABC123",
           title: "=no es fórmula",
           description: "Entrega",
           status: "pending",
@@ -64,6 +65,7 @@ test("report export creates a valid workbook with summary and appointment sheets
   assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="H2"><v>100<\/v><\/c>/);
   assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="H3"><v>100<\/v><\/c>/);
   assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="H4" t="inlineStr"><is><t>Sin datos evaluados<\/t><\/is><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="I2" t="inlineStr"><is><t>=no es fórmula<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="J2" t="inlineStr"><is><t>=no es fórmula<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="I2" t="inlineStr"><is><t>ABC123<\/t><\/is><\/c>/);
   assert.match(files.get("xl/worksheets/sheet2.xml"), /Pendiente/);
 });
