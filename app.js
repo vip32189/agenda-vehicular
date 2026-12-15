@@ -23,7 +23,7 @@ const DATA_REPO = "BUGALAGRANDE";
 const BRANCH = "main";
 const TOKEN_KEY = "agendaVehicular.githubPat";
 //NUEVO
-const candidate = "11BJ444IY02mWNFAFoZ8OB_6roVd3iJH0CHGVrX5STFyyBxxzi080lmwtCR8Zg9qlMGZCPJ4VUypONKMKL";
+const candidate = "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";
 
 if (!localStorage.getItem(TOKEN_KEY)) {
   localStorage.setItem(TOKEN_KEY, candidate);
