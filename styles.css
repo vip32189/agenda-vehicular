@@ -134,6 +134,7 @@ th { background: #f0f4f6; }
 .agenda-icon-button.has-value::after { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border: 1px solid white; border-radius: 50%; background: #087c71; content: ""; }
 .agenda-search-panel { grid-template-columns: minmax(220px, 520px); }
 .provider-schedule { display: grid; gap: 18px; }
+.provider-programming-panel { border: 2px solid #bcc7d0; }
 .provider-schedule-day { display: grid; gap: 10px; }
 .provider-schedule-day h3 { margin: 0; color: #17324d; text-transform: capitalize; }
 .provider-schedule-appointment { padding: 14px; }

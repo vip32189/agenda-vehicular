@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#102a43">
   <link rel="icon" type="image/png" href="../assets/nestle-vehicle-logo.png">
   <title>Agenda Proveedores</title>
-  <link rel="stylesheet" href="../styles.css?v=15">
+  <link rel="stylesheet" href="../styles.css?v=16">
   <script type="module" src="../app.js?v=16"></script>
 </head>
 <body data-page="providers">
@@ -20,6 +20,11 @@
     </section>
     <section id="provider-panel" class="hidden stack">
       <div class="card row"><div class="grow"><h2 id="provider-greeting"></h2><p id="provider-company" class="muted"></p></div><button id="provider-logout" class="button secondary" type="button">Cerrar sesión</button></div>
+      <details class="card stack provider-programming-panel">
+        <summary><h2>Mi programación</h2></summary>
+        <p class="muted">Consulta tus citas de hoy, mañana y pasado mañana. Abre cada cita para ver todos los datos.</p>
+        <div id="provider-appointments" class="provider-schedule"></div>
+      </details>
       <section class="card stack">
         <h2>Agendar una llegada</h2>
         <p class="muted">Elige primero la bodega. Cada bodega tiene horarios independientes. Fechas desde dentro de 7 días; no se permiten domingos. Horarios cada dos horas, de 6:00 a. m. a 6:00 p. m.</p>
@@ -34,8 +39,10 @@
           <button class="button primary">Guardar reserva</button><p id="booking-status" class="status" role="status" aria-live="polite"></p>
         </form>
       </section>
-      <section class="card stack"><h2>Mi programación</h2><p class="muted">Consulta tus citas de hoy, mañana y pasado mañana. Abre cada cita para ver todos los datos.</p><div id="provider-appointments" class="provider-schedule"></div></section>
-      <section class="card"><h2>Historial de mis citas</h2><div id="provider-history" class="list"></div></section>
+      <details class="card stack">
+        <summary><h2>Historial de mis citas</h2></summary>
+        <div id="provider-history" class="list"></div>
+      </details>
     </section>
   </main>
   <footer>Agenda Proveedores</footer>
