@@ -121,12 +121,12 @@ th { background: #f0f4f6; }
 .home-link h2 { color: #102a43; }
 .home-link p { color: #526170; margin-bottom: 0; }
 .home-link:hover { border-color: #087c71; transform: translateY(-1px); }
-.today-panel { position: relative; border: 2px solid transparent; background: linear-gradient(#fff, #fff) padding-box, radial-gradient(ellipse, #111 32%, #111a 58%, transparent 82%) border-box; box-shadow: 0 8px 26px #102a4330; }
+.today-panel { position: relative; border: 2px solid #806000; background: #8a6200; color: white; box-shadow: 0 8px 26px #102a4330; }
 .today-panel::before { content: ""; position: absolute; z-index: -1; inset: -12px; border-radius: 20px; background: radial-gradient(ellipse, #0003 0%, transparent 72%); filter: blur(7px); pointer-events: none; }
-.today-panel .appointment-card { border-color: #806000; background-color: #8a6200; color: white; }
-.today-panel .appointment-card > .appointment-summary, .today-panel .appointment-card > .stack { text-shadow: 0 1px 2px #332200; }
-.today-panel .appointment-card .meta { color: #fff3cc; }
-.today-panel .appointment-card .pill:not(.status-pill-cancelled):not(.status-pill-not-completed) { color: #17324d; }
+.today-panel summary h2 { color: white; }
+.today-panel > .muted { color: #fff3cc; }
+.today-panel .appointment-card { border-color: #dfe6eb; background-color: white; color: #17212b; }
+.today-panel .appointment-card .meta { color: #526170; }
 .agenda-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
 .agenda-header { justify-content: space-between; }
 .agenda-header > .grow { flex: 1 1 auto; }
