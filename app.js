@@ -19,7 +19,7 @@ import {
   sortAppointments,
 } from "./domain.js?v=2";
 // Bump this URL version when changing the exporter; browsers cache imported modules separately from app.js.
-import { createReportXlsx } from "./xlsx-export.js?v=8";
+import { createReportXlsx } from "./xlsx-export.js?v=9";
 
 const OWNER = "vip32189";
 const DATA_REPO = "BUGALAGRANDE";
@@ -1887,6 +1887,9 @@ async function renderReport(report) {
     ? allAppointments.map(renderReportAppointment).join("")
     : '<div class="empty">No hay citas para los filtros seleccionados.</div>';
   $("report-output").innerHTML = `
+    <details id="report-general" class="report-general">
+      <summary><strong>Informe general · ${escapeHTML(report.from)} a ${escapeHTML(report.to)} · ${totals.appointments} citas</strong></summary>
+      <div class="report-general-content">
     <h2>Informe de cumplimiento</h2>
     <p><b>Periodo:</b> ${escapeHTML(report.from)} a ${escapeHTML(report.to)} · <b>Zona horaria:</b> Colombia</p>
     <p class="meta">El porcentaje pondera Cumplió como 100%, Adelantada y Atrasada como 50%, y No cumplió como 0%. Las pendientes y canceladas no entran al cálculo.</p>
@@ -1907,13 +1910,15 @@ async function renderReport(report) {
     </section>
     ${renderPieChart(totals, "Resultados de todos los proveedores")}
     <details id="report-appointments" class="report-appointments">
-      <summary><h3>Registro completo de citas (${allAppointments.length})</h3></summary>
+      <summary><strong>Registro completo de citas (${allAppointments.length})</strong></summary>
       <p class="meta">Incluye todas las citas del periodo y proveedores seleccionados. Abre cada registro para consultar los datos de programación, proveedor, destino, materiales y evaluación.</p>
       <div class="report-appointment-list">${appointmentRegister}</div>
     </details>
     <details class="report-provider-list">
       <summary><strong>Proveedores incluidos (${report.rows.length})</strong></summary>
       <div class="report-provider-list-content">${providerSummary}</div>
+    </details>
+      </div>
     </details>
   `;
   $("report-print").disabled = false;
