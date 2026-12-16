@@ -19,7 +19,7 @@ import {
   sortAppointments,
 } from "./domain.js?v=2";
 // Bump this URL version when changing the exporter; browsers cache imported modules separately from app.js.
-import { createReportXlsx } from "./xlsx-export.js?v=11";
+import { createReportXlsx } from "./xlsx-export.js?v=12";
 
 const OWNER = "vip32189";
 const DATA_REPO = "BUGALAGRANDE";
@@ -1965,7 +1965,13 @@ function downloadReportXlsx() {
   }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `informe-cumplimiento-${currentReport.from}-${currentReport.to}.xlsx`;
+  const downloadDate = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "America/Bogota",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(new Date()).replaceAll("/", "-");
+  link.download = `Informe AgenVehi Nestlé (${downloadDate}).xlsx`;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
