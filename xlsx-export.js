@@ -1,4 +1,4 @@
-import { getBookingLeadCategory, getBookingLeadDays } from "./domain.js";
+import { getBookingLeadCategory, getBookingLeadDays } from "./domain.js?v=2";
 
 const encoder = new TextEncoder();
 
