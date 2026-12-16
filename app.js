@@ -1842,33 +1842,38 @@ async function renderReport(report) {
   }));
   const providerSummary = report.rows.length
     ? report.rows.map((row) => `
-      <section class="report-provider">
-        <div class="report-provider-heading">
-          ${row.reportImage
-            ? `<img class="report-provider-image" src="${escapeHTML(row.reportImage)}" alt="Imagen de ${escapeHTML(row.provider.company)}">`
-            : row.provider.imagePath ? '<span class="report-image-placeholder">Imagen no disponible</span>' : ""}
-          <div><h3>${escapeHTML(row.provider.company)} · @${escapeHTML(row.provider.username)}</h3>
-          ${renderCustomFields(row.provider.fields)}</div>
+      <details class="report-provider">
+        <summary class="report-provider-summary">
+          <div class="report-provider-heading">
+            ${row.reportImage
+              ? `<img class="report-provider-image" src="${escapeHTML(row.reportImage)}" alt="Imagen de ${escapeHTML(row.provider.company)}">`
+              : row.provider.imagePath ? '<span class="report-image-placeholder">Imagen no disponible</span>' : ""}
+            <div><h3>${escapeHTML(row.provider.company)} · @${escapeHTML(row.provider.username)}</h3>
+            ${renderCustomFields(row.provider.fields)}</div>
+          </div>
+          <span class="pill">${row.total} ${row.total === 1 ? "cita" : "citas"} · ${formatPercentage(row.percentage)}</span>
+        </summary>
+        <div class="report-provider-content">
+          <div class="report-summary">
+            <div class="metric compliance-metric"><span>Cumplimiento evaluado</span>${complianceProgress(row.percentage, `Cumplimiento de ${row.provider.company}`)}</div>
+            <div class="metric"><b>${row.completed}</b><span>Cumplidas</span></div>
+            <div class="metric"><b>${row.notCompleted}</b><span>No cumplidas</span></div>
+            <div class="metric"><b>${row.advanced}</b><span>Adelantadas (50%)</span></div>
+            <div class="metric"><b>${row.late}</b><span>Atrasadas (50%)</span></div>
+            <div class="metric"><b>${row.pending}</b><span>Pendientes / no clasificadas</span></div>
+            <div class="metric"><b>${row.cancelled}</b><span>Canceladas (fuera del porcentaje)</span></div>
+            <div class="metric"><b>${row.total}</b><span>Total en el rango</span></div>
+          </div>
+          ${renderPieChart(row, `Resultados de ${row.provider.company}`)}
+          <div class="table-wrap">
+            <table><thead><tr><th>Fecha y hora</th><th>Anticipación</th><th>Bodega</th><th>Orden</th><th>Materiales</th><th>Placa del vehículo</th><th>Descripción de la llegada</th><th>Resultado</th><th>Descripción / apreciaciones</th></tr></thead>
+              <tbody>${row.appointments.map((appointment) => `
+                <tr><td>${escapeHTML(formatDateTime(appointment.date, appointment.time))}</td><td>${renderBookingLeadTime(appointment)}</td><td>${escapeHTML(appointment.warehouseName || "—")}</td><td>${escapeHTML(appointment.purchaseOrder)}</td><td>${renderAppointmentMaterials(appointment)}</td><td>${escapeHTML(appointment.vehiclePlate || "—")}</td><td>${escapeHTML(appointment.description || "—")}</td><td>${escapeHTML(statusLabel(appointment.status))}</td><td>${escapeHTML(appointment.advancedDescription || appointment.observations || "—")}</td></tr>
+              `).join("")}</tbody>
+            </table>
+          </div>
         </div>
-        <div class="report-summary">
-          <div class="metric compliance-metric"><span>Cumplimiento evaluado</span>${complianceProgress(row.percentage, `Cumplimiento de ${row.provider.company}`)}</div>
-          <div class="metric"><b>${row.completed}</b><span>Cumplidas</span></div>
-          <div class="metric"><b>${row.notCompleted}</b><span>No cumplidas</span></div>
-          <div class="metric"><b>${row.advanced}</b><span>Adelantadas (50%)</span></div>
-          <div class="metric"><b>${row.late}</b><span>Atrasadas (50%)</span></div>
-          <div class="metric"><b>${row.pending}</b><span>Pendientes / no clasificadas</span></div>
-          <div class="metric"><b>${row.cancelled}</b><span>Canceladas (fuera del porcentaje)</span></div>
-          <div class="metric"><b>${row.total}</b><span>Total en el rango</span></div>
-        </div>
-        ${renderPieChart(row, `Resultados de ${row.provider.company}`)}
-        <div class="table-wrap">
-          <table><thead><tr><th>Fecha y hora</th><th>Anticipación</th><th>Bodega</th><th>Orden</th><th>Materiales</th><th>Placa del vehículo</th><th>Descripción de la llegada</th><th>Resultado</th><th>Descripción / apreciaciones</th></tr></thead>
-            <tbody>${row.appointments.map((appointment) => `
-              <tr><td>${escapeHTML(formatDateTime(appointment.date, appointment.time))}</td><td>${renderBookingLeadTime(appointment)}</td><td>${escapeHTML(appointment.warehouseName || "—")}</td><td>${escapeHTML(appointment.purchaseOrder)}</td><td>${renderAppointmentMaterials(appointment)}</td><td>${escapeHTML(appointment.vehiclePlate || "—")}</td><td>${escapeHTML(appointment.description || "—")}</td><td>${escapeHTML(statusLabel(appointment.status))}</td><td>${escapeHTML(appointment.advancedDescription || appointment.observations || "—")}</td></tr>
-            `).join("")}</tbody>
-          </table>
-        </div>
-      </section>
+      </details>
     `).join("")
     : '<div class="empty">No hay citas para los filtros seleccionados.</div>';
   const allAppointments = report.rows.flatMap((row) =>
@@ -1901,11 +1906,11 @@ async function renderReport(report) {
       ${renderProviderBarChart(report.rows)}
     </section>
     ${renderPieChart(totals, "Resultados de todos los proveedores")}
-    <section id="report-appointments" class="report-appointments">
-      <h3>Registro completo de citas (${allAppointments.length})</h3>
+    <details id="report-appointments" class="report-appointments">
+      <summary><h3>Registro completo de citas (${allAppointments.length})</h3></summary>
       <p class="meta">Incluye todas las citas del periodo y proveedores seleccionados. Abre cada registro para consultar los datos de programación, proveedor, destino, materiales y evaluación.</p>
       <div class="report-appointment-list">${appointmentRegister}</div>
-    </section>
+    </details>
     ${providerSummary}
   `;
   $("report-print").disabled = false;
@@ -2128,13 +2133,13 @@ function bindPageEvents() {
     $("report-print").addEventListener("click", () => window.print());
     $("report-xlsx").addEventListener("click", downloadReportXlsx);
     window.addEventListener("beforeprint", () => {
-      document.querySelectorAll("#report-appointments details").forEach((details) => {
+      document.querySelectorAll("#report-output details").forEach((details) => {
         details.dataset.printWasOpen = String(details.open);
         details.open = true;
       });
     });
     window.addEventListener("afterprint", () => {
-      document.querySelectorAll("#report-appointments details").forEach((details) => {
+      document.querySelectorAll("#report-output details").forEach((details) => {
         if (details.dataset.printWasOpen === undefined) return;
         details.open = details.dataset.printWasOpen === "true";
         delete details.dataset.printWasOpen;

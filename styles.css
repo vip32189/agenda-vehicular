@@ -81,8 +81,14 @@ textarea { min-height: 92px; resize: vertical; }
 .metric { border-radius: 10px; background: #eef5f7; padding: 12px; }
 .metric b { display: block; font-size: 1.35rem; }
 .metric span { color: #5d6b79; font-size: .85rem; }
-.report-provider { margin-top: 16px; border-top: 1px solid #dfe6eb; padding-top: 16px; }
-.report-appointments { margin: 24px 0; border-top: 2px solid #d9e2ea; padding-top: 18px; }
+.report-provider { margin-top: 10px; border: 1px solid #d9e2ea; border-radius: 10px; padding: 12px; background: #fff; }
+.report-provider > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style-position: inside; }
+.report-provider[open] > summary { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #dfe6eb; }
+.report-provider-content { padding-top: 8px; }
+.report-appointments { display: block; margin: 24px 0; border: 1px solid #d9e2ea; border-radius: 10px; padding: 14px; background: #fff; }
+.report-appointments > summary { cursor: pointer; }
+.report-appointments > summary h3 { display: inline; }
+.report-appointments[open] > summary { margin-bottom: 10px; }
 .report-appointment-list { display: grid; gap: 10px; }
 .report-appointment { border: 1px solid #d9e2ea; border-radius: 10px; padding: 12px; background: #fff; }
 .report-appointment > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style-position: inside; }
@@ -205,6 +211,10 @@ footer { padding: 24px; text-align: center; color: #637280; font-size: .85rem; }
   .shell { max-width: none; padding: 0; }
   .card { border: 0; box-shadow: none; padding: 0; }
   .report-provider { break-inside: avoid; }
+  .report-provider:not([open]) > .report-provider-content { display: block !important; }
+  .report-provider > summary { display: flex; }
+  .report-appointments:not([open]) > :not(summary) { display: block !important; }
+  .report-appointments > summary { display: block; }
   .report-appointment { break-inside: avoid; }
   .report-appointment:not([open]) > .report-appointment-content { display: grid !important; }
   .report-appointment > summary { display: flex; }
