@@ -66,6 +66,7 @@ function summaryHeight(row, rowNumber) {
   if ([5,17].includes(rowNumber)) return 18;
   if ([6,7,18,19].includes(rowNumber)) return 31.5;
   if (rowNumber === 15) return 37.5;
+  if (rowNumber === 54 || (row[0] === "Empresa" && row[2] === "ID proveedor")) return 25.5;
   if (rowNumber >= 53) return 15.75;
   if (rowNumber >= 20 && rowNumber <= 52) return row.some((value) => String(value ?? "").includes("\n")) ? 37.5 : 22.5;
   return 22.5;
@@ -364,9 +365,9 @@ function reportRows(report) {
 export function createReportXlsx(report) {
   const rows = reportRows(report);
   const sheetNames = ["Resumen", "Citas", "Informe citas", "Proveedores"];
-  const summaryWidths = [50.13,26,75,22,13,13,13,13,13,28,60,...Array(15).fill(13)];
+  const summaryWidths = [50.14,26,75,22,13,13,13,13,13,28,60,...Array(15).fill(13)];
   const appointmentWidths = [28,22,38,50,59,38,14,13,21,32,24,13,30,38,30,55,20,65,24,70,65,13,28,13,13,65];
-  const providerWidths = [38,22,32,28,65,59,18,16,13,13,13,13,13,28,14.38,...Array(11).fill(13)];
+  const providerWidths = [38,22,32,28,65,59,18,16,13,13,13,13,13,28,13,...Array(11).fill(13)];
   const files = [
     ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
     ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],

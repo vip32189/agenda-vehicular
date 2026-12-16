@@ -109,6 +109,8 @@ test("report export creates a valid workbook with summary and appointment sheets
   assert.match(files.get("xl/worksheets/sheet1.xml"), /<mergeCell ref="A18:K18"\/>/);
   assert.match(files.get("xl/worksheets/sheet1.xml"), /ID proveedor/);
   assert.match(files.get("xl/worksheets/sheet1.xml"), /appointment-1/);
+  assert.match(files.get("xl/worksheets/sheet1.xml"), /<col min="1" max="1" width="50\.14"/);
+  assert.match(files.get("xl/worksheets/sheet1.xml"), /<row r="23" ht="25\.50" customHeight="1"><c r="A23" s="1"/);
   assert.match(files.get("xl/worksheets/sheet2.xml"), /ID cita/);
   assert.match(files.get("xl/worksheets/sheet2.xml"), /Anticipación \(días\)/);
   assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="K2" s="1" t="inlineStr"><is><t>Adelantada<\/t><\/is><\/c>/);
