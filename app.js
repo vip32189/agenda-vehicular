@@ -19,7 +19,7 @@ import {
   sortAppointments,
 } from "./domain.js?v=2";
 // Bump this URL version when changing the exporter; browsers cache imported modules separately from app.js.
-import { createReportXlsx } from "./xlsx-export.js?v=6";
+import { createReportXlsx } from "./xlsx-export.js?v=7";
 
 const OWNER = "vip32189";
 const DATA_REPO = "BUGALAGRANDE";
@@ -1844,16 +1844,16 @@ async function renderReport(report) {
     ? report.rows.map((row) => `
       <details class="report-provider">
         <summary class="report-provider-summary">
-          <div class="report-provider-heading">
+          <span class="report-provider-heading">
             ${row.reportImage
               ? `<img class="report-provider-image" src="${escapeHTML(row.reportImage)}" alt="Imagen de ${escapeHTML(row.provider.company)}">`
               : row.provider.imagePath ? '<span class="report-image-placeholder">Imagen no disponible</span>' : ""}
-            <div><h3>${escapeHTML(row.provider.company)} · @${escapeHTML(row.provider.username)}</h3>
-            ${renderCustomFields(row.provider.fields)}</div>
-          </div>
+            <span><strong>${escapeHTML(row.provider.company)} · @${escapeHTML(row.provider.username)}</strong></span>
+          </span>
           <span class="pill">${row.total} ${row.total === 1 ? "cita" : "citas"} · ${formatPercentage(row.percentage)}</span>
         </summary>
         <div class="report-provider-content">
+          ${renderCustomFields(row.provider.fields)}
           <div class="report-summary">
             <div class="metric compliance-metric"><span>Cumplimiento evaluado</span>${complianceProgress(row.percentage, `Cumplimiento de ${row.provider.company}`)}</div>
             <div class="metric"><b>${row.completed}</b><span>Cumplidas</span></div>

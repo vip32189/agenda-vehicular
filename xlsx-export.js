@@ -276,6 +276,45 @@ function reportRows(report) {
       ];
     }),
   ];
+  const appointmentRegister = [
+    ["Empresa", "Usuario", "ID proveedor", "Datos adicionales del proveedor", "Imagen proveedor", "ID cita", "Fecha", "Hora", "Anticipación (días)", "Clasificación de anticipación", "Estado", "Orden de compra", "Título", "ID bodega", "Bodega", "Información de bodega", "Placa del vehículo", "Descripción de la llegada", "Cantidad de materiales", "Detalle de materiales", "Descripción del adelanto", "Apreciaciones / evaluación", "Creada", "Evaluada", "Cancelada", "Otros datos de la cita"],
+    ...[...appointmentsWithProvider]
+      .sort((left, right) => left.appointment.date.localeCompare(right.appointment.date)
+        || left.appointment.time.localeCompare(right.appointment.time)
+        || left.row.provider.company.localeCompare(right.row.provider.company))
+      .map(({ row, appointment }) => {
+        const materialList = appointmentMaterials(appointment);
+        const days = bookingLeadDays(appointment);
+        return [
+          row.provider.company,
+          row.provider.username,
+          row.provider.id,
+          customFieldsText(appointment.providerFields ?? row.provider.fields),
+          row.provider.imagePath,
+          appointment.id,
+          appointment.date,
+          appointment.time,
+          days ?? "No registrada",
+          leadTimeLabel(days),
+          appointmentStatusLabel(appointment.status),
+          appointment.purchaseOrder,
+          appointment.title,
+          appointment.warehouseId,
+          appointment.warehouseName,
+          appointment.warehouseInfo,
+          appointment.vehiclePlate,
+          appointment.description,
+          materialList.length,
+          materialList.map((item) => `${item.description ?? ""} [${item.code ?? ""}] × ${item.quantity ?? ""}`).join("\n"),
+          appointment.advancedDescription,
+          appointment.observations,
+          appointment.createdAt,
+          appointment.evaluatedAt,
+          appointment.cancelledAt,
+          additionalAppointmentData(appointment),
+        ];
+      }),
+  ];
   const materials = [
     ["Empresa", "Usuario", "ID cita", "Fecha", "Hora", "Orden de compra", "Bodega", "Descripción del material", "Código", "Cantidad", "Anticipación (días)", "Clasificación de anticipación", "Estado de la cita"],
     ...appointmentsWithProvider.flatMap(({ row, appointment }) => appointmentMaterials(appointment).map((material) => [
@@ -313,27 +352,28 @@ function reportRows(report) {
       row.percentage ?? "Sin datos evaluados",
     ]),
   ];
-  return { summary, appointments, materials, providers };
+  return { summary, appointments, appointmentRegister, materials, providers };
 }
 
 export function createReportXlsx(report) {
   const rows = reportRows(report);
-  const sheetNames = ["Resumen", "Citas", "Materiales", "Proveedores"];
+  const sheetNames = ["Resumen", "Citas", "Registro citas", "Materiales", "Proveedores"];
   const files = [
     ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet5.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
     ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
     ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheetNames.map((name, index) => `<sheet name="${name}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("")}</sheets></workbook>`],
     ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheetNames.map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join("")}<Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheetNames.map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join("")}<Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
     ["xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="16"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF17324D"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF102A43"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD9E2EA"/></left><right style="thin"><color rgb="FFD9E2EA"/></right><top style="thin"><color rgb="FFD9E2EA"/></top><bottom style="thin"><color rgb="FFD9E2EA"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" horizontal="center" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
     ["xl/worksheets/sheet1.xml", worksheetXml(rows.summary, { widths: [38, 22, 75, 22, 22, 22, 22, 22, 22, 28, 60], headerRows: [6, 7, 18, 19], titleRows: [1] })],
     ["xl/worksheets/sheet2.xml", worksheetXml(rows.appointments, { widths: [28, 22, 38, 50, 42, 38, 14, 14, 20, 32, 24, 24, 30, 30, 30, 55, 20, 65, 18, 70, 65, 65, 28, 28, 28, 65], autoFilterHeaderRow: 1 })],
-    ["xl/worksheets/sheet3.xml", worksheetXml(rows.materials, { widths: [28, 22, 38, 14, 14, 24, 28, 55, 24, 24, 20, 30, 24], autoFilterHeaderRow: 1 })],
-    ["xl/worksheets/sheet4.xml", worksheetXml(rows.providers, { widths: [38, 22, 32, 28, 65, 50, 18, 16, 16, 16, 16, 16, 16, 28], autoFilterHeaderRow: 1 })],
+    ["xl/worksheets/sheet3.xml", worksheetXml(rows.appointmentRegister, { widths: [28, 22, 38, 50, 42, 38, 14, 14, 20, 32, 24, 24, 30, 30, 30, 55, 20, 65, 18, 70, 65, 65, 28, 28, 28, 65], autoFilterHeaderRow: 1 })],
+    ["xl/worksheets/sheet4.xml", worksheetXml(rows.materials, { widths: [28, 22, 38, 14, 14, 24, 28, 55, 24, 24, 20, 30, 24], autoFilterHeaderRow: 1 })],
+    ["xl/worksheets/sheet5.xml", worksheetXml(rows.providers, { widths: [38, 22, 32, 28, 65, 50, 18, 16, 16, 16, 16, 16, 16, 28], autoFilterHeaderRow: 1 })],
   ];
   return zipStored(files);
 }
