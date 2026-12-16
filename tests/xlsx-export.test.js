@@ -96,7 +96,7 @@ test("report export creates a valid workbook with summary and appointment sheets
   assert.ok(files.has("xl/styles.xml"));
   assert.match(files.get("xl/workbook.xml"), /name="Resumen"/);
   assert.match(files.get("xl/workbook.xml"), /name="Citas"/);
-  assert.match(files.get("xl/workbook.xml"), /name="Registro citas"/);
+  assert.match(files.get("xl/workbook.xml"), /name="Registro completo"/);
   assert.match(files.get("xl/workbook.xml"), /name="Materiales"/);
   assert.match(files.get("xl/workbook.xml"), /name="Proveedores"/);
   assert.match(files.get("xl/worksheets/sheet1.xml"), /Empresa &amp; Hijos/);
@@ -118,6 +118,9 @@ test("report export creates a valid workbook with summary and appointment sheets
   assert.match(files.get("xl/worksheets/sheet3.xml"), /OC-LATE/);
   assert.match(files.get("xl/worksheets/sheet3.xml"), /Llegó antes de la hora/);
   assert.match(files.get("xl/worksheets/sheet3.xml"), /<autoFilter ref="A1:Z4"\/>/);
+  assert.match(files.get("[Content_Types].xml"), /PartName="\/xl\/worksheets\/sheet3.xml"/);
+  assert.match(files.get("xl/_rels/workbook.xml.rels"), /Id="rId3"[^>]+Target="worksheets\/sheet3.xml"/);
+  assert.match(files.get("xl/workbook.xml"), /name="Registro completo" sheetId="3" r:id="rId3"/);
   assert.match(files.get("xl/worksheets/sheet4.xml"), /TOR-01/);
   assert.match(files.get("xl/worksheets/sheet4.xml"), /TUE-02/);
   assert.match(files.get("xl/worksheets/sheet4.xml"), /Material anterior/);

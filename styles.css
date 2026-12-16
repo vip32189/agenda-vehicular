@@ -85,6 +85,9 @@ textarea { min-height: 92px; resize: vertical; }
 .report-provider > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style-position: inside; }
 .report-provider[open] > summary { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #dfe6eb; }
 .report-provider-content { padding-top: 8px; }
+.report-provider-list { margin-top: 24px; border: 1px solid #d9e2ea; border-radius: 10px; padding: 14px; background: #f8fafb; }
+.report-provider-list > summary { cursor: pointer; font-size: 1.15rem; }
+.report-provider-list[open] > summary { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #dfe6eb; }
 .report-appointments { display: block; margin: 24px 0; border: 1px solid #d9e2ea; border-radius: 10px; padding: 14px; background: #fff; }
 .report-appointments > summary { cursor: pointer; }
 .report-appointments > summary h3 { display: inline; }
@@ -212,6 +215,7 @@ footer { padding: 24px; text-align: center; color: #637280; font-size: .85rem; }
   .report-provider { break-inside: avoid; }
   .report-provider:not([open]) > .report-provider-content { display: block !important; }
   .report-provider > summary { display: flex; }
+  .report-provider-list:not([open]) > .report-provider-list-content { display: block !important; }
   .report-appointments:not([open]) > :not(summary) { display: block !important; }
   .report-appointments > summary { display: block; }
   .report-appointment { break-inside: avoid; }

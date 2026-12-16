@@ -19,7 +19,7 @@ import {
   sortAppointments,
 } from "./domain.js?v=2";
 // Bump this URL version when changing the exporter; browsers cache imported modules separately from app.js.
-import { createReportXlsx } from "./xlsx-export.js?v=7";
+import { createReportXlsx } from "./xlsx-export.js?v=8";
 
 const OWNER = "vip32189";
 const DATA_REPO = "BUGALAGRANDE";
@@ -1911,7 +1911,10 @@ async function renderReport(report) {
       <p class="meta">Incluye todas las citas del periodo y proveedores seleccionados. Abre cada registro para consultar los datos de programación, proveedor, destino, materiales y evaluación.</p>
       <div class="report-appointment-list">${appointmentRegister}</div>
     </details>
-    ${providerSummary}
+    <details class="report-provider-list">
+      <summary><strong>Proveedores incluidos (${report.rows.length})</strong></summary>
+      <div class="report-provider-list-content">${providerSummary}</div>
+    </details>
   `;
   $("report-print").disabled = false;
   $("report-xlsx").disabled = false;
