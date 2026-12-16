@@ -147,7 +147,7 @@ function reportRows(report) {
     ]),
   ];
   const appointments = [
-    ["Empresa", "Usuario", "Fecha", "Hora", "Bodega", "Orden de compra", "Material", "Cantidad", "Placa del vehículo", "Título", "Descripción", "Resultado", "Apreciaciones"],
+    ["Empresa", "Usuario", "Fecha", "Hora", "Bodega", "Orden de compra", "Descripción del material", "Código del material", "Cantidad del material", "Placa del vehículo", "Título", "Descripción de la llegada", "Resultado", "Apreciaciones"],
     ...report.rows.flatMap((row) => row.appointments.map((appointment) => [
       row.provider.company,
       row.provider.username,
@@ -155,8 +155,15 @@ function reportRows(report) {
       appointment.time,
       appointment.warehouseName,
       appointment.purchaseOrder,
-      appointment.material,
-      appointment.quantity,
+      (Array.isArray(appointment.materials) && appointment.materials.length
+        ? appointment.materials.map((material) => material.description).join("\n")
+        : appointment.material) ?? "",
+      (Array.isArray(appointment.materials) && appointment.materials.length
+        ? appointment.materials.map((material) => material.code).join("\n")
+        : ""),
+      (Array.isArray(appointment.materials) && appointment.materials.length
+        ? appointment.materials.map((material) => material.quantity).join("\n")
+        : appointment.quantity) ?? "",
       appointment.vehiclePlate,
       appointment.title,
       appointment.description,

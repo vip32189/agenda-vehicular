@@ -2,7 +2,7 @@
 
 Sitio público con la agenda en `/` y vistas separadas en `/proveedores/` y `/admin/`. Los datos viven en el repositorio privado `vip32189/BUGALAGRANDE`; GitHub Pages publica solo el código estático del sitio.
 
-Las reservas muestran horas en formato de 12 horas en todas las vistas. Los proveedores deben ingresar la placa del vehículo, además de la descripción, material, cantidad y bodega. Pueden incluir un título opcional. Estos datos aparecen en la agenda, en sus próximas llegadas y en los informes.
+Las reservas muestran horas en formato de 12 horas en todas las vistas. Los proveedores deben ingresar la placa del vehículo, la descripción de la llegada y al menos un material; cada material incluye descripción, código y cantidad. También deben elegir una bodega. Pueden incluir un título opcional. Estos datos aparecen en la agenda, en sus próximas llegadas y en los informes.
 
 Admin permite cargar imágenes JPG, PNG o WebP al crear proveedores o reemplazarlas después. Se convierten a WebP de hasta 2 MB, se guardan en `provider-images/` dentro del repositorio privado y aparecen suavemente difuminadas como fondo de las citas de Agenda. El informe impreso oculta las herramientas de creación de proveedores y eliminación del historial.
 

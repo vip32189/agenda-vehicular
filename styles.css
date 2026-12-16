@@ -59,6 +59,9 @@ textarea { min-height: 92px; resize: vertical; }
 .pill { display: inline-block; border-radius: 999px; padding: 4px 9px; background: #e8eef2; font-size: .8rem; font-weight: 700; }
 .list { display: grid; gap: 12px; }
 .item { display: grid; gap: 12px; border: 1px solid #dfe6eb; border-radius: 10px; padding: 15px; background: #fff; }
+.booking-material-item { min-width: 0; }
+.booking-material-item legend { padding: 0 6px; font-weight: 750; color: #17324d; }
+.material-list { display: grid; gap: 4px; margin: 6px 0; padding-left: 22px; }
 .item-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .appointment-summary { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; cursor: pointer; list-style: none; }
 .appointment-summary::-webkit-details-marker { display: none; }

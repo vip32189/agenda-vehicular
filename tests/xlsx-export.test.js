@@ -38,8 +38,21 @@ test("report export creates a valid workbook with summary and appointment sheets
           vehiclePlate: "ABC123",
           title: "=no es fórmula",
           description: "Entrega",
+          materials: [
+            { description: "Tornillos", code: "TOR-01", quantity: "20 cajas" },
+            { description: "Tuercas", code: "TUE-02", quantity: "10 bolsas" },
+          ],
           status: "pending",
           observations: "",
+        }, {
+          date: "2026-12-13",
+          time: "10:00",
+          purchaseOrder: "OC-LEGACY",
+          material: "Material anterior",
+          quantity: "3 unidades",
+          vehiclePlate: "XYZ789",
+          description: "Registro anterior",
+          status: "completed",
         }],
       },
       {
@@ -65,7 +78,13 @@ test("report export creates a valid workbook with summary and appointment sheets
   assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="H2"><v>100<\/v><\/c>/);
   assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="H3"><v>100<\/v><\/c>/);
   assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="H4" t="inlineStr"><is><t>Sin datos evaluados<\/t><\/is><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="J2" t="inlineStr"><is><t>=no es fórmula<\/t><\/is><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="I2" t="inlineStr"><is><t>ABC123<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="G2" t="inlineStr"><is><t>Tornillos\nTuercas<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="H2" t="inlineStr"><is><t>TOR-01\nTUE-02<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="I2" t="inlineStr"><is><t>20 cajas\n10 bolsas<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="J2" t="inlineStr"><is><t>ABC123<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="K2" t="inlineStr"><is><t>=no es fórmula<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="G3" t="inlineStr"><is><t>Material anterior<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="H3" t="inlineStr"><is><t><\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="I3" t="inlineStr"><is><t>3 unidades<\/t><\/is><\/c>/);
   assert.match(files.get("xl/worksheets/sheet2.xml"), /Pendiente/);
 });

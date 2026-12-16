@@ -687,6 +687,62 @@ function populateAgendaWarehouseFilter() {
   select.value = selected;
 }
 
+function getAppointmentMaterials(appointment) {
+  if (Array.isArray(appointment.materials) && appointment.materials.length) {
+    return appointment.materials;
+  }
+  if (appointment.material || appointment.quantity) {
+    return [{
+      description: appointment.material || "",
+      code: "",
+      quantity: appointment.quantity || "",
+    }];
+  }
+  return [];
+}
+
+function renderAppointmentMaterials(appointment) {
+  const materials = getAppointmentMaterials(appointment);
+  return materials.length
+    ? `<ul class="material-list">${materials.map((material) => `
+        <li><b>${escapeHTML(material.description || "Sin descripción")}</b>
+          · <b>Código:</b> ${escapeHTML(material.code || "No especificado")}
+          · <b>Cantidad:</b> ${escapeHTML(material.quantity || "No especificada")}
+        </li>`).join("")}</ul>`
+    : '<span class="muted">No especificados</span>';
+}
+
+function addBookingMaterial() {
+  const container = $("booking-materials");
+  const index = container.querySelectorAll(".booking-material-item").length + 1;
+  container.insertAdjacentHTML("beforeend", `
+    <fieldset class="item booking-material-item">
+      <legend>Material ${index}</legend>
+      <label>Descripción del material<input data-material-field="description" required maxlength="150" autocomplete="off"></label>
+      <div class="row">
+        <label>Código<input data-material-field="code" required maxlength="100" autocomplete="off"></label>
+        <label>Cantidad<input data-material-field="quantity" required maxlength="100" autocomplete="off" placeholder="Ej. 20 cajas"></label>
+      </div>
+      <button class="button secondary small remove-material" type="button">Quitar material</button>
+    </fieldset>
+  `);
+  updateBookingMaterialRows();
+}
+
+function updateBookingMaterialRows() {
+  const rows = [...$("booking-materials").querySelectorAll(".booking-material-item")];
+  rows.forEach((row, index) => {
+    row.querySelector("legend").textContent = `Material ${index + 1}`;
+    row.querySelector(".remove-material").disabled = rows.length === 1;
+  });
+}
+
+function resetBookingMaterials() {
+  const rows = [...$("booking-materials").querySelectorAll(".booking-material-item")];
+  rows.slice(1).forEach((row) => row.remove());
+  updateBookingMaterialRows();
+}
+
 function filterAgendaAppointments() {
   const search = $("agenda-search").value.trim().toLocaleLowerCase();
   const from = $("filter-from").value;
@@ -716,8 +772,10 @@ function filterAgendaAppointments() {
       && (!to || appointment.date <= to)
       && (!time || appointment.time === time)
       && (!warehouseId || appointment.warehouseId === warehouseId)
-      && (!material || String(appointment.material ?? "").toLocaleLowerCase().includes(material))
-      && (!quantity || String(appointment.quantity ?? "").toLocaleLowerCase().includes(quantity))
+      && (!material || getAppointmentMaterials(appointment)
+        .some((item) => `${item.description ?? ""} ${item.code ?? ""}`.toLocaleLowerCase().includes(material)))
+      && (!quantity || getAppointmentMaterials(appointment)
+        .some((item) => String(item.quantity ?? "").toLocaleLowerCase().includes(quantity)))
       && (!status || appointment.status === status);
   });
 }
@@ -750,10 +808,10 @@ function renderAgendaAppointmentList(items, emptyMessage, { allowAttendance = fa
             <p><b>Orden de compra:</b> ${escapeHTML(appointment.purchaseOrder)}</p>
             <p><b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p>
             ${appointment.warehouseInfo ? `<p class="warehouse-info">${escapeHTML(appointment.warehouseInfo)}</p>` : ""}
-            <p><b>Material:</b> ${escapeHTML(appointment.material || "No especificado")} · <b>Cantidad:</b> ${escapeHTML(appointment.quantity || "No especificada")}</p>
+            <p><b>Materiales:</b></p>${renderAppointmentMaterials(appointment)}
             <p><b>Placa del vehículo:</b> ${escapeHTML(appointment.vehiclePlate || "No especificada")}</p>
             ${appointment.title ? `<p><b>Título:</b> ${escapeHTML(appointment.title)}</p>` : ""}
-            <p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description || "No especificada")}</p>
+            <p class="observation"><b>Descripción de la llegada:</b> ${escapeHTML(appointment.description || "No especificada")}</p>
             ${renderCustomFields(appointment.providerFields)}
             ${appointment.observations ? `<p class="observation"><b>Apreciaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}
             ${appointment.status === "cancelled" ? '<p class="meta">Esta cancelación se excluye del porcentaje de cumplimiento.</p>' : ""}
@@ -896,9 +954,9 @@ function renderProviderAppointments(provider) {
         <p><b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p>
         ${appointment.warehouseInfo ? `<p class="warehouse-info">${escapeHTML(appointment.warehouseInfo)}</p>` : ""}
         <p><b>Placa del vehículo:</b> ${escapeHTML(appointment.vehiclePlate || "No especificada")}</p>
-        <p><b>Material:</b> ${escapeHTML(appointment.material || "No especificado")} · <b>Cantidad:</b> ${escapeHTML(appointment.quantity || "No especificada")}</p>
+        <div><b>Materiales:</b>${renderAppointmentMaterials(appointment)}</div>
         ${appointment.title ? `<p><b>Título:</b> ${escapeHTML(appointment.title)}</p>` : ""}
-        <p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description || "No especificada")}</p>
+        <p class="observation"><b>Descripción de la llegada:</b> ${escapeHTML(appointment.description || "No especificada")}</p>
         ${appointment.observations ? `<p class="observation"><b>Apreciaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}
         ${canCancelAppointment(appointment) ? `<button class="button danger" type="button" data-cancel-appointment="${escapeHTML(appointment.id)}">Cancelar cita</button>` : ""}
       </div>
@@ -923,7 +981,7 @@ function renderProviderAppointments(provider) {
   $("provider-history").innerHTML = history.length
     ? history.map((appointment) => `
       <article class="item">
-        <div class="item-head"><div><h3>${escapeHTML(appointment.title || formatDateTime(appointment.date, appointment.time))}</h3><p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p><p><b>Orden:</b> ${escapeHTML(appointment.purchaseOrder)} · <b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p><p><b>Material:</b> ${escapeHTML(appointment.material || "No especificado")} · <b>Cantidad:</b> ${escapeHTML(appointment.quantity || "No especificada")}</p><p><b>Placa del vehículo:</b> ${escapeHTML(appointment.vehiclePlate || "No especificada")}</p><p class="observation"><b>Descripción:</b> ${escapeHTML(appointment.description || "No especificada")}</p>${appointment.observations ? `<p class="observation"><b>Apreciaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}</div><span class="pill ${appointment.status === "cancelled" ? "status-pill-cancelled" : appointment.status === "not_completed" ? "status-pill-not-completed" : ""}">${statusLabel(appointment.status)}</span></div>
+        <div class="item-head"><div><h3>${escapeHTML(appointment.title || formatDateTime(appointment.date, appointment.time))}</h3><p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p><p><b>Orden:</b> ${escapeHTML(appointment.purchaseOrder)} · <b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p><p><b>Materiales:</b></p>${renderAppointmentMaterials(appointment)}<p><b>Placa del vehículo:</b> ${escapeHTML(appointment.vehiclePlate || "No especificada")}</p><p class="observation"><b>Descripción de la llegada:</b> ${escapeHTML(appointment.description || "No especificada")}</p>${appointment.observations ? `<p class="observation"><b>Apreciaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}</div><span class="pill ${appointment.status === "cancelled" ? "status-pill-cancelled" : appointment.status === "not_completed" ? "status-pill-not-completed" : ""}">${statusLabel(appointment.status)}</span></div>
       </article>
     `).join("")
     : '<div class="empty">Todavía no tienes citas pasadas o canceladas.</div>';
@@ -988,7 +1046,7 @@ async function createBooking(event) {
   event.preventDefault();
   const form = event.currentTarget;
   const status = $("booking-status");
-  const button = form.querySelector("button");
+  const button = $("booking-submit");
   const session = savedProviderSession();
   const provider = providers.find((item) => item.id === session?.providerId);
   if (!provider) {
@@ -1002,8 +1060,11 @@ async function createBooking(event) {
   const purchaseOrder = $("booking-order").value.trim();
   const title = $("booking-title").value.trim();
   const description = $("booking-description").value.trim();
-  const material = $("booking-material").value.trim();
-  const quantity = $("booking-quantity").value.trim();
+  const materials = [...$("booking-materials").querySelectorAll(".booking-material-item")].map((row) => ({
+    description: row.querySelector('[data-material-field="description"]').value.trim(),
+    code: row.querySelector('[data-material-field="code"]').value.trim(),
+    quantity: row.querySelector('[data-material-field="quantity"]').value.trim(),
+  }));
   const vehiclePlate = $("booking-plate").value.trim();
   const warehouse = warehouses.find((item) => item.id === warehouseId && item.active !== false);
   if (!warehouse) {
@@ -1018,8 +1079,10 @@ async function createBooking(event) {
     setStatus(status, "Elige uno de los horarios disponibles.", "error");
     return;
   }
-  if (!purchaseOrder || !description || !material || !quantity || !vehiclePlate) {
-    setStatus(status, "Completa la orden, descripción, material, cantidad y placa del vehículo.", "error");
+  if (!purchaseOrder || !description || !vehiclePlate
+    || !materials.length
+    || materials.some((item) => !item.description || !item.code || !item.quantity)) {
+    setStatus(status, "Completa la orden, descripción de la llegada, todos los datos de cada material y la placa del vehículo.", "error");
     return;
   }
   button.disabled = true;
@@ -1037,8 +1100,9 @@ async function createBooking(event) {
       purchaseOrder,
       title,
       description,
-      material,
-      quantity,
+      materials,
+      material: materials.map((item) => item.description).join(", "),
+      quantity: materials.map((item) => item.quantity).join(", "),
       vehiclePlate,
       date,
       time,
@@ -1062,6 +1126,7 @@ async function createBooking(event) {
     appointments = await readAppointments();
     renderProviderAppointments(provider);
     form.reset();
+    resetBookingMaterials();
     $("booking-date").min = firstBookableDate();
     await refreshAvailableTimes();
     setStatus(status, "Reserva guardada correctamente.", "success");
@@ -1655,9 +1720,9 @@ async function renderReport(report) {
         </div>
         ${renderPieChart(row, `Resultados de ${row.provider.company}`)}
         <div class="table-wrap">
-          <table><thead><tr><th>Fecha y hora</th><th>Bodega</th><th>Orden</th><th>Material</th><th>Cantidad</th><th>Placa del vehículo</th><th>Descripción</th><th>Resultado</th><th>Apreciaciones</th></tr></thead>
+          <table><thead><tr><th>Fecha y hora</th><th>Bodega</th><th>Orden</th><th>Materiales</th><th>Placa del vehículo</th><th>Descripción de la llegada</th><th>Resultado</th><th>Apreciaciones</th></tr></thead>
             <tbody>${row.appointments.map((appointment) => `
-              <tr><td>${escapeHTML(formatDateTime(appointment.date, appointment.time))}</td><td>${escapeHTML(appointment.warehouseName || "—")}</td><td>${escapeHTML(appointment.purchaseOrder)}</td><td>${escapeHTML(appointment.material || "—")}</td><td>${escapeHTML(appointment.quantity || "—")}</td><td>${escapeHTML(appointment.vehiclePlate || "—")}</td><td>${escapeHTML(appointment.description || "—")}</td><td>${escapeHTML(statusLabel(appointment.status))}</td><td>${escapeHTML(appointment.observations || "—")}</td></tr>
+              <tr><td>${escapeHTML(formatDateTime(appointment.date, appointment.time))}</td><td>${escapeHTML(appointment.warehouseName || "—")}</td><td>${escapeHTML(appointment.purchaseOrder)}</td><td>${renderAppointmentMaterials(appointment)}</td><td>${escapeHTML(appointment.vehiclePlate || "—")}</td><td>${escapeHTML(appointment.description || "—")}</td><td>${escapeHTML(statusLabel(appointment.status))}</td><td>${escapeHTML(appointment.observations || "—")}</td></tr>
             `).join("")}</tbody>
           </table>
         </div>
@@ -1866,6 +1931,13 @@ function bindPageEvents() {
       }
     });
     $("booking-date").addEventListener("change", refreshAvailableTimes);
+    $("booking-add-material").addEventListener("click", addBookingMaterial);
+    $("booking-materials").addEventListener("click", (event) => {
+      const removeButton = event.target.closest(".remove-material");
+      if (!removeButton) return;
+      removeButton.closest(".booking-material-item").remove();
+      updateBookingMaterialRows();
+    });
     $("booking-warehouse").addEventListener("change", () => {
       updateBookingWarehouseInfo();
       refreshAvailableTimes();

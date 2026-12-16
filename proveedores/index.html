@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#102a43">
   <link rel="icon" type="image/png" href="../assets/favicon.png">
   <title>Agenda Proveedores</title>
-  <link rel="stylesheet" href="../styles.css?v=17">
-  <script type="module" src="../app.js?v=16"></script>
+  <link rel="stylesheet" href="../styles.css?v=19">
+  <script type="module" src="../app.js?v=18"></script>
 </head>
 <body data-page="providers">
   <header class="topbar"><div class="topbar-inner"><a class="brand" href="../" aria-label="Agenda Vehicular"><img src="../assets/nestle-vehicle-logo.png" alt="Nestlé Agenda Vehicular"></a></div></header>
@@ -33,10 +33,24 @@
           <div class="row"><div><label for="booking-date">Día de llegada</label><input id="booking-date" type="date" required></div><div><label for="booking-time">Hora de llegada</label><select id="booking-time" required><option value="">Selecciona fecha primero</option></select></div></div>
           <div><label for="booking-order">Orden de compra</label><input id="booking-order" required maxlength="100" autocomplete="off"></div>
           <div><label for="booking-title">Título <span class="muted">(opcional)</span></label><input id="booking-title" maxlength="120" autocomplete="off" placeholder="Ej. Entrega de materiales"></div>
-          <div><label for="booking-description">Descripción</label><textarea id="booking-description" required maxlength="1500" placeholder="Describe la llegada"></textarea></div>
-          <div class="row"><div><label for="booking-material">Material</label><input id="booking-material" required maxlength="150" autocomplete="off"></div><div><label for="booking-quantity">Cantidad</label><input id="booking-quantity" required maxlength="100" autocomplete="off" placeholder="Ej. 20 cajas"></div></div>
+          <div><label for="booking-description">Descripción de la llegada</label><textarea id="booking-description" required maxlength="1500" placeholder="Describe la llegada"></textarea></div>
+          <div class="stack">
+            <div><span class="form-label">Materiales</span><p class="muted small">Agrega cada material con su descripción, código y cantidad. Debes incluir al menos uno.</p></div>
+            <div id="booking-materials" class="list">
+              <fieldset class="item booking-material-item">
+                <legend>Material 1</legend>
+                <label>Descripción del material<input data-material-field="description" required maxlength="150" autocomplete="off"></label>
+                <div class="row">
+                  <label>Código<input data-material-field="code" required maxlength="100" autocomplete="off"></label>
+                  <label>Cantidad<input data-material-field="quantity" required maxlength="100" autocomplete="off" placeholder="Ej. 20 cajas"></label>
+                </div>
+                <button class="button secondary small remove-material" type="button" disabled>Quitar material</button>
+              </fieldset>
+            </div>
+            <button id="booking-add-material" class="button secondary" type="button">Agregar otro material</button>
+          </div>
           <div><label for="booking-plate">Placa del vehículo</label><input id="booking-plate" required maxlength="20" autocomplete="off" placeholder="Ej. ABC123"></div>
-          <button class="button primary">Guardar reserva</button><p id="booking-status" class="status" role="status" aria-live="polite"></p>
+          <button id="booking-submit" class="button primary" type="submit">Guardar reserva</button><p id="booking-status" class="status" role="status" aria-live="polite"></p>
         </form>
       </section>
       <details class="card stack">
