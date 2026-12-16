@@ -121,10 +121,10 @@ th { background: #f0f4f6; }
 .home-link h2 { color: #102a43; }
 .home-link p { color: #526170; margin-bottom: 0; }
 .home-link:hover { border-color: #087c71; transform: translateY(-1px); }
-.today-panel { position: relative; border: 2px solid #806000; background: #8a6200; color: white; box-shadow: 0 8px 26px #102a4330; }
+.today-panel { position: relative; border: 2px solid #493500; background: #6b4d00; color: white; box-shadow: 0 8px 26px #102a4330; }
 .today-panel::before { content: ""; position: absolute; z-index: -1; inset: -12px; border-radius: 20px; background: radial-gradient(ellipse, #0003 0%, transparent 72%); filter: blur(7px); pointer-events: none; }
 .today-panel summary h2 { color: white; }
-.today-panel > .muted { color: #fff3cc; }
+.today-panel > .muted { color: white; font-weight: 650; }
 .today-panel .appointment-card { border-color: #dfe6eb; background-color: white; color: #17212b; }
 .today-panel .appointment-card .meta { color: #526170; }
 .agenda-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
