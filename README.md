@@ -2,13 +2,15 @@
 
 Sitio público con la agenda en `/` y vistas separadas en `/proveedores/` y `/admin/`. Los datos viven en el repositorio privado `vip32189/BUGALAGRANDE`; GitHub Pages publica solo el código estático del sitio.
 
-Las reservas muestran horas en formato de 12 horas en todas las vistas. Los proveedores deben ingresar la placa del vehículo, la descripción de la llegada y al menos un material; cada material incluye descripción, código y cantidad. También deben elegir una bodega. Pueden incluir un título opcional. Estos datos aparecen en la agenda, en sus próximas llegadas y en los informes.
+Las reservas muestran horas en formato de 12 horas en todas las vistas. Los proveedores pueden reservar desde hoy (excepto domingos y horarios que ya pasaron). Cada cita registra los días de anticipación y su nivel: excelente (>7 días), bajo (4–7 días) o muy bajo (0–3 días). Los proveedores deben ingresar la placa del vehículo, la descripción de la llegada y al menos un material; cada material incluye descripción, código y cantidad. También deben elegir una bodega. Pueden incluir un título opcional. Estos datos aparecen en la agenda, en sus próximas llegadas y en los informes.
 
 Admin permite cargar imágenes JPG, PNG o WebP al crear proveedores o reemplazarlas después. Se convierten a WebP de hasta 2 MB, se guardan en `provider-images/` dentro del repositorio privado y aparecen suavemente difuminadas como fondo de las citas de Agenda. El informe impreso oculta las herramientas de creación de proveedores y eliminación del historial.
 
 El informe de cumplimiento muestra el porcentaje evaluado con una barra de color, gráficos de citas totales/cumplidas y distribución de estados por proveedor y general, además de las imágenes disponibles. Se puede imprimir o guardar como PDF, o descargar como libro `.xlsx` con hojas de resumen y citas.
 
-Admin también administra bodegas y cuentas de proveedores. Los horarios se reservan por bodega, fecha y hora; las cancelaciones con 24 horas de anticipación liberan el horario y no cuentan para el cumplimiento. La Agenda clasifica manualmente las llegadas después de una ventana de dos horas y permite buscar y filtrar los datos. Los proveedores pueden consultar la programación de hoy, mañana y pasado mañana, además de su historial de citas.
+Admin también administra bodegas y cuentas de proveedores. Los horarios se reservan por bodega, fecha y hora; las cancelaciones con 24 horas de anticipación liberan el horario y no cuentan para el cumplimiento. La Agenda permite registrar llegadas adelantadas con una descripción, o clasificarlas como cumplidas, no cumplidas o atrasadas. El cumplimiento pondera «Cumplió» al 100%, «Adelantada» y «Atrasada» al 50%, y «No cumplió» al 0%. La Agenda permite buscar y filtrar los datos. Los proveedores pueden consultar la programación de hoy, mañana y pasado mañana, además de su historial de citas.
+
+El Excel de cumplimiento incluye hojas de resumen, citas completas, materiales desglosados y proveedores. Las hojas de detalle tienen filtros, encabezados fijos, texto ajustado y anchos de columna legibles.
 
 ## Publicar
 

@@ -158,6 +158,16 @@ th { background: #f0f4f6; }
 .appointment-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .status-pill-cancelled { background: #fff0c2; color: #775600; }
 .status-pill-not-completed { background: #fbe4e2; color: #8d2824; }
+.status-pill-advanced { background: #dceef8; color: #14527a; }
+.status-pill-late { background: #ffead8; color: #8a3d08; }
+.lead-time-preview { margin: 8px 0 0; font-weight: 750; }
+.lead-time-excellent { color: #176b36; }
+.lead-time-poor { color: #805c00; }
+.lead-time-very_poor { color: #a52b2b; }
+.lead-time-badge { display: inline-block; border-radius: 999px; padding: 4px 9px; font-size: .82rem; font-weight: 750; white-space: nowrap; }
+.lead-time-badge.lead-time-excellent { background: #e0f3e5; color: #176b36; }
+.lead-time-badge.lead-time-poor { background: #fff2c9; color: #735300; }
+.lead-time-badge.lead-time-very_poor { background: #fbe4e2; color: #8d2824; }
 .provider-delete-controls { display: grid; grid-template-columns: minmax(180px, 1fr) auto; gap: 8px; align-items: end; margin-top: 12px; }
 .warehouse-row { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(200px, 2fr) auto auto; gap: 10px; align-items: end; }
 .warehouse-row input[type="checkbox"] { width: auto; }

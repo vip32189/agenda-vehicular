@@ -21,30 +21,44 @@ function unzipStored(bytes) {
 
 test("report export creates a valid workbook with summary and appointment sheets", () => {
   const workbook = createReportXlsx({
-    totals: { appointments: 2, completed: 1, notCompleted: 0, pending: 1, cancelled: 0, percentage: 100 },
+    from: "2026-12-13",
+    to: "2026-12-14",
+    totals: { appointments: 3, completed: 1, notCompleted: 0, advanced: 1, late: 1, pending: 0, cancelled: 0, percentage: 200 / 3 },
     rows: [
       {
-        provider: { company: "Empresa & Hijos", username: "demo01" },
-        total: 2,
+        provider: { id: "p1", company: "Empresa & Hijos", username: "demo01", fields: [{ name: "Contacto", value: "Ana" }], imagePath: "provider-images/logo.webp", createdAt: "2026-01-02T10:00:00.000Z" },
+        total: 3,
         completed: 1,
         notCompleted: 0,
-        pending: 1,
+        advanced: 1,
+        late: 1,
+        pending: 0,
         cancelled: 0,
-        percentage: 100,
+        percentage: 200 / 3,
         appointments: [{
+          id: "appointment-1",
           date: "2026-12-14",
           time: "08:00",
+          leadTimeDays: 8,
           purchaseOrder: "OC-1",
           vehiclePlate: "ABC123",
           title: "=no es fórmula",
           description: "Entrega",
+          providerFields: [{ name: "Contacto", value: "Ana" }],
+          warehouseId: "w1",
+          warehouseName: "Bodega central",
+          warehouseInfo: "Entrada norte",
           materials: [
             { description: "Tornillos", code: "TOR-01", quantity: "20 cajas" },
             { description: "Tuercas", code: "TUE-02", quantity: "10 bolsas" },
           ],
-          status: "pending",
+          createdAt: "2026-12-06T15:00:00.000Z",
+          loadingBay: "Puerta 2",
+          status: "advanced",
+          advancedDescription: "Llegó antes de la hora",
           observations: "",
         }, {
+          id: "appointment-2",
           date: "2026-12-13",
           time: "10:00",
           purchaseOrder: "OC-LEGACY",
@@ -53,6 +67,15 @@ test("report export creates a valid workbook with summary and appointment sheets
           vehiclePlate: "XYZ789",
           description: "Registro anterior",
           status: "completed",
+        }, {
+          id: "appointment-3",
+          date: "2026-12-14",
+          time: "12:00",
+          purchaseOrder: "OC-LATE",
+          vehiclePlate: "DEF456",
+          description: "Entrega tardía",
+          status: "late",
+          observations: "Llegó después de la ventana",
         }],
       },
       {
@@ -70,21 +93,31 @@ test("report export creates a valid workbook with summary and appointment sheets
   assert.equal(new DataView(workbook.buffer).getUint32(0, true), 0x04034b50);
   const files = unzipStored(workbook);
   assert.ok(files.has("[Content_Types].xml"));
+  assert.ok(files.has("xl/styles.xml"));
   assert.match(files.get("xl/workbook.xml"), /name="Resumen"/);
   assert.match(files.get("xl/workbook.xml"), /name="Citas"/);
+  assert.match(files.get("xl/workbook.xml"), /name="Materiales"/);
+  assert.match(files.get("xl/workbook.xml"), /name="Proveedores"/);
   assert.match(files.get("xl/worksheets/sheet1.xml"), /Empresa &amp; Hijos/);
-  assert.match(files.get("xl/worksheets/sheet1.xml"), /<t>Sin datos evaluados<\/t>/);
-  assert.match(files.get("xl/worksheets/sheet1.xml"), /<v>1<\/v>/);
-  assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="H2"><v>100<\/v><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="H3"><v>100<\/v><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="H4" t="inlineStr"><is><t>Sin datos evaluados<\/t><\/is><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="G2" t="inlineStr"><is><t>Tornillos\nTuercas<\/t><\/is><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="H2" t="inlineStr"><is><t>TOR-01\nTUE-02<\/t><\/is><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="I2" t="inlineStr"><is><t>20 cajas\n10 bolsas<\/t><\/is><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="J2" t="inlineStr"><is><t>ABC123<\/t><\/is><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="K2" t="inlineStr"><is><t>=no es fórmula<\/t><\/is><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="G3" t="inlineStr"><is><t>Material anterior<\/t><\/is><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="H3" t="inlineStr"><is><t><\/t><\/is><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="I3" t="inlineStr"><is><t>3 unidades<\/t><\/is><\/c>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /Pendiente/);
+  assert.match(files.get("xl/worksheets/sheet1.xml"), /Anticipación promedio de reserva \(días\)/);
+  assert.match(files.get("xl/worksheets/sheet1.xml"), /Sin datos evaluados/);
+  assert.match(files.get("xl/worksheets/sheet1.xml"), /<c r="B8" s="1"><v>3<\/v><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /ID cita/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /Anticipación \(días\)/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="K2" s="1" t="inlineStr"><is><t>Adelantada<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="U2" s="1" t="inlineStr"><is><t>Llegó antes de la hora<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="K4" s="1" t="inlineStr"><is><t>Atrasada<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="M2" s="1" t="inlineStr"><is><t>=no es fórmula<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="Q2" s="1" t="inlineStr"><is><t>ABC123<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="Z2" s="1" t="inlineStr"><is><t>\{\n  &quot;loadingBay&quot;: &quot;Puerta 2&quot;\n\}<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<autoFilter ref="A1:Z4"\/>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /state="frozen"/);
+  assert.match(files.get("xl/worksheets/sheet3.xml"), /TOR-01/);
+  assert.match(files.get("xl/worksheets/sheet3.xml"), /TUE-02/);
+  assert.match(files.get("xl/worksheets/sheet3.xml"), /Material anterior/);
+  assert.match(files.get("xl/worksheets/sheet4.xml"), /Contacto: Ana/);
+  assert.match(files.get("xl/worksheets/sheet4.xml"), /2026-01-02T10:00:00.000Z/);
+  assert.match(files.get("xl/worksheets/sheet4.xml"), /provider-images\/logo.webp/);
+  assert.match(files.get("xl/styles.xml"), /wrapText="1"/);
+  assert.match(files.get("xl/styles.xml"), /FF102A43/);
 });

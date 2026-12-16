@@ -45,8 +45,26 @@ export function firstBookableDate(now = new Date()) {
 
 export function isBookableDate(dateString, now = new Date()) {
   return isValidDateString(dateString)
-    && dateString >= firstBookableDate(now)
+    && dateString >= bogotaDate(now)
     && !isSunday(dateString);
+}
+
+export function getBookingLeadDays(dateString, bookedAt = new Date()) {
+  if (!isValidDateString(dateString)) return null;
+  const bookingDate = new Date(bookedAt);
+  if (Number.isNaN(bookingDate.getTime())) return null;
+  const bookedDate = bogotaDate(bookingDate);
+  return Math.round(
+    (new Date(`${dateString}T00:00:00Z`).getTime()
+      - new Date(`${bookedDate}T00:00:00Z`).getTime()) / 86400000,
+  );
+}
+
+export function getBookingLeadCategory(days) {
+  if (!Number.isInteger(days) || days < 0) return null;
+  if (days > 7) return "excellent";
+  if (days >= 4) return "poor";
+  return "very_poor";
 }
 
 // Compare the appointment with the current time in Colombia, regardless of the browser's timezone.
@@ -68,6 +86,12 @@ export function isAppointmentDue(appointment, now = new Date()) {
   return `${appointment.date}T${appointment.time}` <= currentDateTime;
 }
 
+export function isBookableSlot(dateString, time, now = new Date()) {
+  return SLOT_TIMES.includes(time)
+    && isBookableDate(dateString, now)
+    && (dateString !== bogotaDate(now) || !isAppointmentDue({ date: dateString, time }, now));
+}
+
 export function isAppointmentInTodayWindow(appointment, now = new Date()) {
   if (!isValidDateString(appointment.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(appointment.time)) {
     return false;
@@ -84,6 +108,36 @@ export function hasAppointmentGraceEnded(appointment, now = new Date()) {
   }
   const graceEnd = new Date(`${appointment.date}T${appointment.time}:00-05:00`).getTime() + 2 * 60 * 60 * 1000;
   return now.getTime() >= graceEnd;
+}
+
+export function evaluateAppointment(appointment, result, description = "", now = new Date()) {
+  if (appointment.status !== "pending") throw new Error("Esta cita ya fue evaluada.");
+  if (!["completed", "not_completed", "advanced", "late"].includes(result)) {
+    throw new Error("Selecciona un resultado válido.");
+  }
+  const note = String(description ?? "").trim();
+  if (result === "advanced") {
+    if (isAppointmentDue(appointment, now)) {
+      throw new Error("Solo puedes marcar como adelantada una cita antes de su horario.");
+    }
+    if (!note) throw new Error("Escribe una descripción para registrar el adelanto.");
+    return {
+      status: result,
+      advancedDescription: note,
+      evaluatedAt: now.toISOString(),
+    };
+  }
+  if (!isAppointmentDue(appointment, now)) {
+    throw new Error("Esta llegada todavía no alcanzó su fecha y hora.");
+  }
+  if (["not_completed", "late"].includes(result) && !hasAppointmentGraceEnded(appointment, now)) {
+    throw new Error("Espera a que termine la ventana de dos horas para evaluar esta llegada.");
+  }
+  return {
+    status: result,
+    observations: note,
+    evaluatedAt: now.toISOString(),
+  };
 }
 
 export function canCancelAppointment(appointment, now = new Date()) {
@@ -140,9 +194,12 @@ export function getComplianceReport(appointments, providers, from, to, providerI
       // Pending appointments are not failures and must not affect the compliance percentage.
       const completed = providerAppointments.filter((item) => item.status === "completed").length;
       const notCompleted = providerAppointments.filter((item) => item.status === "not_completed").length;
+      const advanced = providerAppointments.filter((item) => item.status === "advanced").length;
+      const late = providerAppointments.filter((item) => item.status === "late").length;
       const cancelled = providerAppointments.filter((item) => item.status === "cancelled").length;
-      const pending = providerAppointments.length - completed - notCompleted - cancelled;
-      const evaluated = completed + notCompleted;
+      const pending = providerAppointments.length - completed - notCompleted - advanced - late - cancelled;
+      const evaluated = completed + notCompleted + advanced + late;
+      const weightedCompleted = completed + (advanced + late) / 2;
       return {
         provider: providerMap.get(providerId) ?? {
           id: providerId,
@@ -153,9 +210,11 @@ export function getComplianceReport(appointments, providers, from, to, providerI
         total: providerAppointments.length,
         completed,
         notCompleted,
+        advanced,
+        late,
         pending,
         cancelled,
-        percentage: evaluated ? (completed / evaluated) * 100 : null,
+        percentage: evaluated ? (weightedCompleted / evaluated) * 100 : null,
         appointments: sortAppointments(providerAppointments),
       };
     })
@@ -163,20 +222,25 @@ export function getComplianceReport(appointments, providers, from, to, providerI
       || a.provider.username.localeCompare(b.provider.username));
   const totalCompleted = rows.reduce((total, row) => total + row.completed, 0);
   const totalNotCompleted = rows.reduce((total, row) => total + row.notCompleted, 0);
+  const totalAdvanced = rows.reduce((total, row) => total + row.advanced, 0);
+  const totalLate = rows.reduce((total, row) => total + row.late, 0);
   const totalPending = rows.reduce((total, row) => total + row.pending, 0);
   const totalCancelled = rows.reduce((total, row) => total + row.cancelled, 0);
-  const evaluatedTotal = totalCompleted + totalNotCompleted;
+  const evaluatedTotal = totalCompleted + totalNotCompleted + totalAdvanced + totalLate;
+  const weightedCompletedTotal = totalCompleted + (totalAdvanced + totalLate) / 2;
   return {
     from,
     to,
     rows,
     totals: {
-      appointments: totalCompleted + totalNotCompleted + totalPending + totalCancelled,
+      appointments: totalCompleted + totalNotCompleted + totalAdvanced + totalLate + totalPending + totalCancelled,
       completed: totalCompleted,
       notCompleted: totalNotCompleted,
+      advanced: totalAdvanced,
+      late: totalLate,
       pending: totalPending,
       cancelled: totalCancelled,
-      percentage: evaluatedTotal ? (totalCompleted / evaluatedTotal) * 100 : null,
+      percentage: evaluatedTotal ? (weightedCompletedTotal / evaluatedTotal) * 100 : null,
     },
   };
 }

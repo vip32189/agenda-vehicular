@@ -2,10 +2,13 @@ import {
   SLOT_TIMES,
   addDays,
   bogotaDate,
-  firstBookableDate,
   formatTime12Hour,
   formatPercentage,
+  getBookingLeadCategory,
+  getBookingLeadDays,
   getComplianceReport,
+  evaluateAppointment,
+  isBookableSlot,
   hasAppointmentGraceEnded,
   isAppointmentDue,
   isAppointmentInTodayWindow,
@@ -16,7 +19,7 @@ import {
   sortAppointments,
 } from "./domain.js";
 // Bump this URL version when changing the exporter; browsers cache imported modules separately from app.js.
-import { createReportXlsx } from "./xlsx-export.js?v=4";
+import { createReportXlsx } from "./xlsx-export.js?v=5";
 
 const OWNER = "vip32189";
 const DATA_REPO = "BUGALAGRANDE";
@@ -658,7 +661,7 @@ async function renderAgenda() {
   $("agenda-today").innerHTML = renderAgendaAppointmentList(
     todayAppointments,
     "No hay citas pendientes para hoy.",
-    { allowAttendance: true },
+    { allowAttendance: true, allowAdvance: true },
   );
   $("agenda-arrived").innerHTML = renderAgendaAppointmentList(
     arrived,
@@ -668,6 +671,7 @@ async function renderAgenda() {
   $("agenda-pending").innerHTML = renderAgendaAppointmentList(
     pending,
     "No hay otras llegadas pendientes.",
+    { allowAdvance: true },
   );
   $("agenda-history").innerHTML = renderAgendaAppointmentList(
     history,
@@ -710,6 +714,45 @@ function renderAppointmentMaterials(appointment) {
           · <b>Cantidad:</b> ${escapeHTML(material.quantity || "No especificada")}
         </li>`).join("")}</ul>`
     : '<span class="muted">No especificados</span>';
+}
+
+function getAppointmentLeadDays(appointment) {
+  if (Number.isInteger(appointment.leadTimeDays)) return appointment.leadTimeDays;
+  return appointment.createdAt
+    ? getBookingLeadDays(appointment.date, new Date(appointment.createdAt))
+    : null;
+}
+
+function renderBookingLeadTime(appointment) {
+  const days = getAppointmentLeadDays(appointment);
+  const category = getBookingLeadCategory(days);
+  if (!category) return '<span class="muted">No registrada</span>';
+  const labels = {
+    excellent: "Excelente",
+    poor: "Baja",
+    very_poor: "Muy baja",
+  };
+  return `<span class="lead-time-badge lead-time-${category}">${days} ${days === 1 ? "día" : "días"} · ${labels[category]}</span>`;
+}
+
+function updateBookingLeadPreview() {
+  const preview = $("booking-lead-time");
+  if (!preview) return;
+  const days = getBookingLeadDays($("booking-date").value);
+  const category = getBookingLeadCategory(days);
+  preview.className = "lead-time-preview";
+  if (!category) {
+    preview.textContent = "Selecciona una fecha para ver su anticipación.";
+    preview.classList.add("muted");
+    return;
+  }
+  const labels = {
+    excellent: "Excelente (verde)",
+    poor: "Baja (amarillo)",
+    very_poor: "Muy baja (rojo)",
+  };
+  preview.textContent = `Anticipación: ${days} ${days === 1 ? "día" : "días"} · ${labels[category]}.`;
+  preview.classList.add(`lead-time-${category}`);
 }
 
 function addBookingMaterial() {
@@ -780,23 +823,29 @@ function filterAgendaAppointments() {
   });
 }
 
-function renderAgendaAppointmentList(items, emptyMessage, { allowAttendance = false } = {}) {
+function renderAgendaAppointmentList(items, emptyMessage, { allowAttendance = false, allowAdvance = false } = {}) {
   return items.length
     ? items.map((appointment) => {
       const due = isAppointmentDue(appointment);
       const graceEnded = hasAppointmentGraceEnded(appointment);
-      const statusText = appointment.status === "completed" ? "Cumplió"
-        : appointment.status === "not_completed" ? "No llegó / No cumplió"
-          : appointment.status === "cancelled" ? "Cancelada"
-            : graceEnded ? "Por evaluar · ventana terminada" : due ? "Hora de llegada" : "Pendiente";
+      const statusText = appointment.status === "pending"
+        ? graceEnded ? "Por evaluar · ventana terminada" : due ? "Hora de llegada" : "Pendiente"
+        : statusLabel(appointment.status);
       const statusClass = appointment.status === "cancelled" ? "status-pill-cancelled"
-        : appointment.status === "not_completed" ? "status-pill-not-completed" : "";
-      const actions = allowAttendance && appointment.status === "pending" && due
+        : appointment.status === "not_completed" ? "status-pill-not-completed"
+          : appointment.status === "advanced" ? "status-pill-advanced"
+            : appointment.status === "late" ? "status-pill-late" : "";
+      const actions = allowAdvance && appointment.status === "pending" && !due
         ? `<form class="evaluation-form form-grid" data-appointment-id="${escapeHTML(appointment.id)}">
-            <div><label for="obs-${escapeHTML(appointment.id)}">Apreciaciones (opcional)</label><textarea id="obs-${escapeHTML(appointment.id)}" name="observations" maxlength="1500" placeholder="Escribe una observación"></textarea></div>
-            <div class="appointment-actions"><button class="button primary" type="button" data-result="completed">Ya llegó</button>${graceEnded ? '<button class="button danger" type="button" data-result="not_completed">No llegó</button>' : ""}</div>
+            <div><label for="advance-${escapeHTML(appointment.id)}">Descripción del adelanto</label><textarea id="advance-${escapeHTML(appointment.id)}" name="observations" required maxlength="1500" placeholder="Describe por qué o cómo se adelantó esta llegada"></textarea></div>
+            <div class="appointment-actions"><button class="button secondary" type="button" data-result="advanced">Se adelantó</button></div>
           </form>`
-        : "";
+        : allowAttendance && appointment.status === "pending" && due
+          ? `<form class="evaluation-form form-grid" data-appointment-id="${escapeHTML(appointment.id)}">
+            <div><label for="obs-${escapeHTML(appointment.id)}">Apreciaciones (opcional)</label><textarea id="obs-${escapeHTML(appointment.id)}" name="observations" maxlength="1500" placeholder="Escribe una observación"></textarea></div>
+            <div class="appointment-actions"><button class="button primary" type="button" data-result="completed">Ya llegó</button>${graceEnded ? '<button class="button danger" type="button" data-result="not_completed">No llegó</button><button class="button secondary" type="button" data-result="late">Atrasada</button>' : ""}</div>
+          </form>`
+          : "";
       return `
         <details class="item appointment-card" data-provider-id="${escapeHTML(appointment.providerId)}">
           <summary class="appointment-summary">
@@ -814,6 +863,8 @@ function renderAgendaAppointmentList(items, emptyMessage, { allowAttendance = fa
             <p class="observation"><b>Descripción de la llegada:</b> ${escapeHTML(appointment.description || "No especificada")}</p>
             ${renderCustomFields(appointment.providerFields)}
             ${appointment.observations ? `<p class="observation"><b>Apreciaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}
+            ${appointment.advancedDescription ? `<p class="observation"><b>Descripción del adelanto:</b> ${escapeHTML(appointment.advancedDescription)}</p>` : ""}
+            ${appointment.status !== "cancelled" ? `<p><b>Anticipación de reserva:</b> ${renderBookingLeadTime(appointment)}</p>` : ""}
             ${appointment.status === "cancelled" ? '<p class="meta">Esta cancelación se excluye del porcentaje de cumplimiento.</p>' : ""}
             ${actions}
           </div>
@@ -834,25 +885,13 @@ async function submitEvaluation(event) {
   const result = action.dataset.result;
   const observations = String(new FormData(form).get("observations") ?? "").trim();
   const button = action;
-  if (!["completed", "not_completed"].includes(result)) {
-    setStatus(status, "Selecciona Cumplió o No cumplió.", "error");
-    return;
-  }
   button.disabled = true;
   setStatus(status, "Guardando evaluación…");
   try {
     await updateJsonFile(APPOINTMENTS_PATH, (data) => {
       const appointment = data.appointments.find((item) => item.id === appointmentId);
       if (!appointment || appointment.status !== "pending") throw new AppointmentChangedError();
-      if (!isAppointmentDue(appointment)) {
-        throw new Error("Esta llegada todavía no alcanzó su fecha y hora.");
-      }
-      if (result === "not_completed" && !hasAppointmentGraceEnded(appointment)) {
-        throw new Error("Espera a que termine la ventana de dos horas para marcar “No llegó”.");
-      }
-      appointment.status = result;
-      appointment.observations = observations;
-      appointment.evaluatedAt = new Date().toISOString();
+      Object.assign(appointment, evaluateAppointment(appointment, result, observations));
       return { data };
     });
     [providers, appointments, warehouses] = await Promise.all([
@@ -923,10 +962,11 @@ async function showProviderDashboard(provider) {
   $("provider-greeting").textContent = `Hola, ${provider.username}`;
   $("provider-company").textContent = provider.company;
   const dateInput = $("booking-date");
-  dateInput.min = firstBookableDate();
+  dateInput.min = bogotaDate();
   dateInput.value = "";
   populateBookingWarehouses();
   $("booking-time").innerHTML = '<option value="">Selecciona fecha primero</option>';
+  updateBookingLeadPreview();
   renderProviderAppointments(provider);
 }
 
@@ -981,7 +1021,7 @@ function renderProviderAppointments(provider) {
   $("provider-history").innerHTML = history.length
     ? history.map((appointment) => `
       <article class="item">
-        <div class="item-head"><div><h3>${escapeHTML(appointment.title || formatDateTime(appointment.date, appointment.time))}</h3><p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p><p><b>Orden:</b> ${escapeHTML(appointment.purchaseOrder)} · <b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p><p><b>Materiales:</b></p>${renderAppointmentMaterials(appointment)}<p><b>Placa del vehículo:</b> ${escapeHTML(appointment.vehiclePlate || "No especificada")}</p><p class="observation"><b>Descripción de la llegada:</b> ${escapeHTML(appointment.description || "No especificada")}</p>${appointment.observations ? `<p class="observation"><b>Apreciaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}</div><span class="pill ${appointment.status === "cancelled" ? "status-pill-cancelled" : appointment.status === "not_completed" ? "status-pill-not-completed" : ""}">${statusLabel(appointment.status)}</span></div>
+        <div class="item-head"><div><h3>${escapeHTML(appointment.title || formatDateTime(appointment.date, appointment.time))}</h3><p class="meta">${escapeHTML(formatDateTime(appointment.date, appointment.time))}</p><p><b>Orden:</b> ${escapeHTML(appointment.purchaseOrder)} · <b>Bodega:</b> ${escapeHTML(appointment.warehouseName || "No especificada")}</p><p><b>Materiales:</b></p>${renderAppointmentMaterials(appointment)}<p><b>Placa del vehículo:</b> ${escapeHTML(appointment.vehiclePlate || "No especificada")}</p><p><b>Anticipación de reserva:</b> ${renderBookingLeadTime(appointment)}</p><p class="observation"><b>Descripción de la llegada:</b> ${escapeHTML(appointment.description || "No especificada")}</p>${appointment.advancedDescription ? `<p class="observation"><b>Descripción del adelanto:</b> ${escapeHTML(appointment.advancedDescription)}</p>` : ""}${appointment.observations ? `<p class="observation"><b>Apreciaciones:</b> ${escapeHTML(appointment.observations)}</p>` : ""}</div><span class="pill ${appointment.status === "cancelled" ? "status-pill-cancelled" : appointment.status === "not_completed" ? "status-pill-not-completed" : appointment.status === "advanced" ? "status-pill-advanced" : appointment.status === "late" ? "status-pill-late" : ""}">${statusLabel(appointment.status)}</span></div>
       </article>
     `).join("")
     : '<div class="empty">Todavía no tienes citas pasadas o canceladas.</div>';
@@ -1028,10 +1068,16 @@ async function refreshAvailableTimes() {
   try {
     const currentAppointments = await readAppointments();
     const available = SLOT_TIMES.filter((time) =>
-      isWarehouseSlotAvailable(currentAppointments, warehouseId, date, time),
+      isBookableSlot(date, time)
+      && isWarehouseSlotAvailable(currentAppointments, warehouseId, date, time),
     );
     if (!available.length) {
-      select.add(new Option("No quedan horarios disponibles", ""));
+      select.add(new Option(
+        date === bogotaDate()
+          ? "No quedan horarios futuros disponibles hoy"
+          : "No quedan horarios disponibles",
+        "",
+      ));
       return;
     }
     select.add(new Option("Selecciona una hora", ""));
@@ -1072,11 +1118,11 @@ async function createBooking(event) {
     return;
   }
   if (!isBookableDate(date)) {
-    setStatus(status, "Elige una fecha desde dentro de 7 días y que no sea domingo.", "error");
+    setStatus(status, "Elige hoy o una fecha futura que no sea domingo.", "error");
     return;
   }
-  if (!SLOT_TIMES.includes(time)) {
-    setStatus(status, "Elige uno de los horarios disponibles.", "error");
+  if (!isBookableSlot(date, time)) {
+    setStatus(status, "Elige un horario disponible que todavía no haya pasado.", "error");
     return;
   }
   if (!purchaseOrder || !description || !vehiclePlate
@@ -1088,6 +1134,8 @@ async function createBooking(event) {
   button.disabled = true;
   setStatus(status, "Guardando la llegada…");
   try {
+    const createdAt = new Date();
+    const leadTimeDays = getBookingLeadDays(date, createdAt);
     const appointment = {
       id: crypto.randomUUID(),
       providerId: provider.id,
@@ -1103,12 +1151,14 @@ async function createBooking(event) {
       materials,
       material: materials.map((item) => item.description).join(", "),
       quantity: materials.map((item) => item.quantity).join(", "),
+      leadTimeDays,
+      leadTimeCategory: getBookingLeadCategory(leadTimeDays),
       vehiclePlate,
       date,
       time,
       status: "pending",
       observations: "",
-      createdAt: new Date().toISOString(),
+      createdAt: createdAt.toISOString(),
       evaluatedAt: null,
     };
     warehouses = await readWarehouses();
@@ -1127,7 +1177,8 @@ async function createBooking(event) {
     renderProviderAppointments(provider);
     form.reset();
     resetBookingMaterials();
-    $("booking-date").min = firstBookableDate();
+    $("booking-date").min = bogotaDate();
+    updateBookingLeadPreview();
     await refreshAvailableTimes();
     setStatus(status, "Reserva guardada correctamente.", "success");
   } catch (error) {
@@ -1586,6 +1637,8 @@ async function createProvider(event) {
 function statusLabel(status) {
   if (status === "completed") return "Cumplió";
   if (status === "not_completed") return "No llegó / No cumplió";
+  if (status === "advanced") return "Adelantada";
+  if (status === "late") return "Atrasada";
   if (status === "cancelled") return "Cancelada";
   return "Pendiente";
 }
@@ -1610,6 +1663,8 @@ function renderPieChart(values, title) {
   const categories = [
     { key: "completed", label: "Cumplidas", color: "#23834b" },
     { key: "notCompleted", label: "No cumplidas", color: "#c33b36" },
+    { key: "advanced", label: "Adelantadas", color: "#2471a3" },
+    { key: "late", label: "Atrasadas", color: "#e67e22" },
     { key: "pending", label: "Pendientes / no clasificadas", color: "#87919b" },
     { key: "cancelled", label: "Canceladas", color: "#e6b422" },
   ];
@@ -1714,15 +1769,17 @@ async function renderReport(report) {
           <div class="metric compliance-metric"><span>Cumplimiento evaluado</span>${complianceProgress(row.percentage, `Cumplimiento de ${row.provider.company}`)}</div>
           <div class="metric"><b>${row.completed}</b><span>Cumplidas</span></div>
           <div class="metric"><b>${row.notCompleted}</b><span>No cumplidas</span></div>
+          <div class="metric"><b>${row.advanced}</b><span>Adelantadas (50%)</span></div>
+          <div class="metric"><b>${row.late}</b><span>Atrasadas (50%)</span></div>
           <div class="metric"><b>${row.pending}</b><span>Pendientes / no clasificadas</span></div>
           <div class="metric"><b>${row.cancelled}</b><span>Canceladas (fuera del porcentaje)</span></div>
           <div class="metric"><b>${row.total}</b><span>Total en el rango</span></div>
         </div>
         ${renderPieChart(row, `Resultados de ${row.provider.company}`)}
         <div class="table-wrap">
-          <table><thead><tr><th>Fecha y hora</th><th>Bodega</th><th>Orden</th><th>Materiales</th><th>Placa del vehículo</th><th>Descripción de la llegada</th><th>Resultado</th><th>Apreciaciones</th></tr></thead>
+          <table><thead><tr><th>Fecha y hora</th><th>Anticipación</th><th>Bodega</th><th>Orden</th><th>Materiales</th><th>Placa del vehículo</th><th>Descripción de la llegada</th><th>Resultado</th><th>Descripción / apreciaciones</th></tr></thead>
             <tbody>${row.appointments.map((appointment) => `
-              <tr><td>${escapeHTML(formatDateTime(appointment.date, appointment.time))}</td><td>${escapeHTML(appointment.warehouseName || "—")}</td><td>${escapeHTML(appointment.purchaseOrder)}</td><td>${renderAppointmentMaterials(appointment)}</td><td>${escapeHTML(appointment.vehiclePlate || "—")}</td><td>${escapeHTML(appointment.description || "—")}</td><td>${escapeHTML(statusLabel(appointment.status))}</td><td>${escapeHTML(appointment.observations || "—")}</td></tr>
+              <tr><td>${escapeHTML(formatDateTime(appointment.date, appointment.time))}</td><td>${renderBookingLeadTime(appointment)}</td><td>${escapeHTML(appointment.warehouseName || "—")}</td><td>${escapeHTML(appointment.purchaseOrder)}</td><td>${renderAppointmentMaterials(appointment)}</td><td>${escapeHTML(appointment.vehiclePlate || "—")}</td><td>${escapeHTML(appointment.description || "—")}</td><td>${escapeHTML(statusLabel(appointment.status))}</td><td>${escapeHTML(appointment.advancedDescription || appointment.observations || "—")}</td></tr>
             `).join("")}</tbody>
           </table>
         </div>
@@ -1732,11 +1789,13 @@ async function renderReport(report) {
   $("report-output").innerHTML = `
     <h2>Informe de cumplimiento</h2>
     <p><b>Periodo:</b> ${escapeHTML(report.from)} a ${escapeHTML(report.to)} · <b>Zona horaria:</b> Colombia</p>
-    <p class="meta">El porcentaje es citas cumplidas ÷ (cumplidas + no cumplidas). Las pendientes no entran al cálculo; las canceladas aparecen en amarillo y tampoco afectan el porcentaje.</p>
+    <p class="meta">El porcentaje pondera Cumplió como 100%, Adelantada y Atrasada como 50%, y No cumplió como 0%. Las pendientes y canceladas no entran al cálculo.</p>
     <div class="report-summary">
       <div class="metric compliance-metric"><span>Cumplimiento general</span>${complianceProgress(totals.percentage, "Cumplimiento general del informe")}</div>
       <div class="metric"><b>${totals.completed}</b><span>Citas cumplidas</span></div>
       <div class="metric"><b>${totals.notCompleted}</b><span>Citas no cumplidas</span></div>
+      <div class="metric"><b>${totals.advanced}</b><span>Adelantadas (50%)</span></div>
+      <div class="metric"><b>${totals.late}</b><span>Atrasadas (50%)</span></div>
       <div class="metric"><b>${totals.pending}</b><span>Pendientes / no clasificadas</span></div>
       <div class="metric"><b>${totals.cancelled}</b><span>Canceladas (fuera del porcentaje)</span></div>
       <div class="metric"><b>${totals.appointments}</b><span>Total de citas</span></div>
@@ -1854,6 +1913,7 @@ function bindPageEvents() {
     });
     $("agenda-arrived").addEventListener("click", submitEvaluation);
     $("agenda-today").addEventListener("click", submitEvaluation);
+    $("agenda-pending").addEventListener("click", submitEvaluation);
     $("agenda-search-toggle").addEventListener("click", () => {
       const panel = $("agenda-search-panel");
       const button = $("agenda-search-toggle");
@@ -1930,7 +1990,10 @@ function bindPageEvents() {
         setStatus($("provider-login-status"), error.message, "error");
       }
     });
-    $("booking-date").addEventListener("change", refreshAvailableTimes);
+    $("booking-date").addEventListener("change", () => {
+      updateBookingLeadPreview();
+      refreshAvailableTimes();
+    });
     $("booking-add-material").addEventListener("click", addBookingMaterial);
     $("booking-materials").addEventListener("click", (event) => {
       const removeButton = event.target.closest(".remove-material");

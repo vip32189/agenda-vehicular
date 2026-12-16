@@ -1,3 +1,5 @@
+import { getBookingLeadCategory, getBookingLeadDays } from "./domain.js";
+
 const encoder = new TextEncoder();
 
 // Excel workbooks are ZIP files containing XML; build the small package directly to avoid runtime dependencies.
@@ -24,21 +26,34 @@ function columnName(index) {
   return name;
 }
 
-function worksheetXml(rows) {
+function worksheetXml(rows, { widths = [], headerRows = [1], titleRows = [], autoFilterHeaderRow = null } = {}) {
   const lastCell = `${columnName(Math.max(0, ...rows.map((row) => row.length - 1)))}${rows.length}`;
-  const sheetRows = rows.map((row, rowIndex) => `
-    <row r="${rowIndex + 1}">${row.map((value, columnIndex) => {
+  const maxColumns = Math.max(0, ...rows.map((row) => row.length));
+  const columns = Array.from({ length: maxColumns }, (_, index) =>
+    `<col min="${index + 1}" max="${index + 1}" width="${widths[index] ?? 22}" customWidth="1"/>`,
+  ).join("");
+  const sheetRows = rows.map((row, rowIndex) => {
+    const rowNumber = rowIndex + 1;
+    const style = titleRows.includes(rowNumber) ? 3 : headerRows.includes(rowNumber) ? 2 : 1;
+    const height = titleRows.includes(rowNumber) ? ' ht="30" customHeight="1"'
+      : headerRows.includes(rowNumber) ? ' ht="32" customHeight="1"' : "";
+    return `<row r="${rowNumber}"${height}>${row.map((value, columnIndex) => {
     const ref = `${columnName(columnIndex)}${rowIndex + 1}`;
     if (typeof value === "number" && Number.isFinite(value)) {
-      return `<c r="${ref}"><v>${value}</v></c>`;
+      return `<c r="${ref}" s="${style}"><v>${value}</v></c>`;
     }
     // Inline strings keep the workbook self-contained without a sharedStrings.xml file.
     const text = String(value ?? "");
     const preserve = text !== text.trim() ? ' xml:space="preserve"' : "";
-    return `<c r="${ref}" t="inlineStr"><is><t${preserve}>${xmlEscape(text)}</t></is></c>`;
-  }).join("")}</row>`).join("");
+    return `<c r="${ref}" s="${style}" t="inlineStr"><is><t${preserve}>${xmlEscape(text)}</t></is></c>`;
+  }).join("")}</row>`;
+  }).join("");
+  const freezeRow = autoFilterHeaderRow ?? 1;
+  const filter = autoFilterHeaderRow
+    ? `<autoFilter ref="A${autoFilterHeaderRow}:${columnName(maxColumns - 1)}${rows.length}"/>`
+    : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:${lastCell}"/><sheetData>${sheetRows}</sheetData></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:${lastCell}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="${freezeRow}" topLeftCell="A${freezeRow + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${columns}</cols><sheetData>${sheetRows}</sheetData>${filter}<pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>`;
 }
 
 function crc32(bytes) {
@@ -130,65 +145,195 @@ function zipStored(files) {
   return joinBytes([...localParts, centralDirectory, end]);
 }
 
+function appointmentMaterials(appointment) {
+  if (Array.isArray(appointment.materials) && appointment.materials.length) {
+    return appointment.materials;
+  }
+  if (appointment.material || appointment.quantity) {
+    return [{ description: appointment.material ?? "", code: "", quantity: appointment.quantity ?? "" }];
+  }
+  return [{ description: "", code: "", quantity: "" }];
+}
+
+function customFieldsText(fields = []) {
+  return fields.map((field) => `${field.name ?? ""}: ${field.value ?? ""}`).join("\n");
+}
+
+function bookingLeadDays(appointment) {
+  if (Number.isInteger(appointment.leadTimeDays)) return appointment.leadTimeDays;
+  return appointment.createdAt
+    ? getBookingLeadDays(appointment.date, new Date(appointment.createdAt))
+    : null;
+}
+
+function leadTimeLabel(days) {
+  const category = getBookingLeadCategory(days);
+  if (category === "excellent") return "Excelente";
+  if (category === "poor") return "Baja";
+  if (category === "very_poor") return "Muy baja";
+  return "No registrada";
+}
+
+function appointmentStatusLabel(status) {
+  if (status === "completed") return "Cumplió";
+  if (status === "not_completed") return "No cumplió";
+  if (status === "advanced") return "Adelantada";
+  if (status === "late") return "Atrasada";
+  if (status === "cancelled") return "Cancelada";
+  return "Pendiente";
+}
+
+function additionalAppointmentData(appointment) {
+  const knownFields = new Set([
+    "id", "providerId", "providerUsername", "company", "providerFields",
+    "warehouseId", "warehouseName", "warehouseInfo", "purchaseOrder",
+    "title", "description", "materials", "material", "quantity", "vehiclePlate",
+    "date", "time", "status", "observations", "advancedDescription",
+    "leadTimeDays", "leadTimeCategory", "createdAt", "evaluatedAt", "cancelledAt",
+  ]);
+  const extra = Object.fromEntries(Object.entries(appointment).filter(([key]) =>
+    !knownFields.has(key) && !/(password|token|secret|hash)/i.test(key),
+  ));
+  return Object.keys(extra).length ? JSON.stringify(extra, null, 2) : "";
+}
+
 function reportRows(report) {
-  // Keep evaluated percentages numeric; explicitly label providers with no evaluated appointments.
+  const appointmentsWithProvider = report.rows.flatMap((row) =>
+    row.appointments.map((appointment) => ({ row, appointment })),
+  );
+  const leadDays = appointmentsWithProvider
+    .map(({ appointment }) => bookingLeadDays(appointment))
+    .filter(Number.isInteger);
+  const averageLeadDays = leadDays.length
+    ? leadDays.reduce((sum, days) => sum + days, 0) / leadDays.length
+    : "Sin datos";
   const summary = [
-    ["Empresa", "Usuario", "Citas totales", "Cumplidas", "No cumplidas", "Pendientes", "Canceladas", "Cumplimiento evaluado (%)"],
-    ["TOTAL GENERAL", "", report.totals.appointments, report.totals.completed, report.totals.notCompleted, report.totals.pending, report.totals.cancelled ?? 0, report.totals.percentage ?? "Sin datos evaluados"],
+    ["INFORME DE CUMPLIMIENTO · AGENDA VEHICULAR"],
+    ["Periodo", report.from, "hasta", report.to],
+    ["Zona horaria", "America/Bogota"],
+    ["Generado", new Date().toISOString()],
+    [],
+    ["RESULTADOS GENERALES"],
+    ["Indicador", "Cantidad / porcentaje", "Detalle"],
+    ["Citas totales", report.totals.appointments, "Incluye todos los estados del periodo."],
+    ["Cumplió", report.totals.completed, "Pondera 100% en cumplimiento."],
+    ["No cumplió", report.totals.notCompleted, "Pondera 0% en cumplimiento."],
+    ["Adelantada", report.totals.advanced, "Cada cita pondera 50%."],
+    ["Atrasada", report.totals.late, "Cada cita pondera 50%."],
+    ["Pendiente", report.totals.pending, "No se incluye en el porcentaje."],
+    ["Cancelada", report.totals.cancelled, "No se incluye en el porcentaje."],
+    ["Cumplimiento ponderado", report.totals.percentage ?? "Sin datos evaluados", "(Cumplió + 0.5 × Adelantada + 0.5 × Atrasada) ÷ (Cumplió + No cumplió + Adelantada + Atrasada)."],
+    ["Anticipación promedio de reserva (días)", averageLeadDays, "Ver detalle por cita en la hoja Citas."],
+    [],
+    ["RESUMEN POR PROVEEDOR"],
+    ["Empresa", "Usuario", "Citas totales", "Cumplió", "No cumplió", "Adelantada", "Atrasada", "Pendiente", "Cancelada", "Cumplimiento ponderado (%)", "Datos adicionales del proveedor"],
     ...report.rows.map((row) => [
       row.provider.company,
       row.provider.username,
       row.total,
       row.completed,
       row.notCompleted,
+      row.advanced,
+      row.late,
       row.pending,
-      row.cancelled ?? 0,
+      row.cancelled,
       row.percentage ?? "Sin datos evaluados",
+      customFieldsText(row.provider.fields),
     ]),
   ];
   const appointments = [
-    ["Empresa", "Usuario", "Fecha", "Hora", "Bodega", "Orden de compra", "Descripción del material", "Código del material", "Cantidad del material", "Placa del vehículo", "Título", "Descripción de la llegada", "Resultado", "Apreciaciones"],
-    ...report.rows.flatMap((row) => row.appointments.map((appointment) => [
+    ["Empresa", "Usuario", "ID proveedor", "Datos adicionales del proveedor", "Imagen proveedor", "ID cita", "Fecha", "Hora", "Anticipación (días)", "Clasificación de anticipación", "Estado", "Orden de compra", "Título", "ID bodega", "Bodega", "Información de bodega", "Placa del vehículo", "Descripción de la llegada", "Cantidad de materiales", "Detalle de materiales", "Descripción del adelanto", "Apreciaciones / evaluación", "Creada", "Evaluada", "Cancelada", "Otros datos de la cita"],
+    ...appointmentsWithProvider.map(({ row, appointment }) => {
+      const materials = appointmentMaterials(appointment);
+      const days = bookingLeadDays(appointment);
+      return [
+        row.provider.company,
+        row.provider.username,
+        row.provider.id,
+        customFieldsText(appointment.providerFields ?? row.provider.fields),
+        row.provider.imagePath,
+        appointment.id,
+        appointment.date,
+        appointment.time,
+        days ?? "No registrada",
+        leadTimeLabel(days),
+        appointmentStatusLabel(appointment.status),
+        appointment.purchaseOrder,
+        appointment.title,
+        appointment.warehouseId,
+        appointment.warehouseName,
+        appointment.warehouseInfo,
+        appointment.vehiclePlate,
+        appointment.description,
+        Array.isArray(appointment.materials) ? appointment.materials.length : (appointment.material || appointment.quantity ? 1 : 0),
+        materials.map((item) => `${item.description ?? ""} [${item.code ?? ""}] × ${item.quantity ?? ""}`).join("\n"),
+        appointment.advancedDescription,
+        appointment.observations,
+        appointment.createdAt,
+        appointment.evaluatedAt,
+        appointment.cancelledAt,
+        additionalAppointmentData(appointment),
+      ];
+    }),
+  ];
+  const materials = [
+    ["Empresa", "Usuario", "ID cita", "Fecha", "Hora", "Orden de compra", "Bodega", "Descripción del material", "Código", "Cantidad", "Anticipación (días)", "Clasificación de anticipación", "Estado de la cita"],
+    ...appointmentsWithProvider.flatMap(({ row, appointment }) => appointmentMaterials(appointment).map((material) => [
       row.provider.company,
       row.provider.username,
+      appointment.id,
       appointment.date,
       appointment.time,
-      appointment.warehouseName,
       appointment.purchaseOrder,
-      (Array.isArray(appointment.materials) && appointment.materials.length
-        ? appointment.materials.map((material) => material.description).join("\n")
-        : appointment.material) ?? "",
-      (Array.isArray(appointment.materials) && appointment.materials.length
-        ? appointment.materials.map((material) => material.code).join("\n")
-        : ""),
-      (Array.isArray(appointment.materials) && appointment.materials.length
-        ? appointment.materials.map((material) => material.quantity).join("\n")
-        : appointment.quantity) ?? "",
-      appointment.vehiclePlate,
-      appointment.title,
-      appointment.description,
-      appointment.status === "completed" ? "Cumplió"
-        : appointment.status === "not_completed" ? "No llegó / No cumplió"
-          : appointment.status === "cancelled" ? "Cancelada" : "Pendiente",
-      appointment.observations,
+      appointment.warehouseName,
+      material.description,
+      material.code,
+      material.quantity,
+      bookingLeadDays(appointment) ?? "No registrada",
+      leadTimeLabel(bookingLeadDays(appointment)),
+      appointmentStatusLabel(appointment.status),
     ])),
   ];
-  return { summary, appointments };
+  const providers = [
+    ["ID proveedor", "Usuario", "Empresa", "Cuenta creada", "Datos adicionales", "Ruta de imagen", "Citas incluidas", "Cumplió", "No cumplió", "Adelantada", "Atrasada", "Pendiente", "Cancelada", "Cumplimiento ponderado (%)"],
+    ...report.rows.map((row) => [
+      row.provider.id,
+      row.provider.username,
+      row.provider.company,
+      row.provider.createdAt,
+      customFieldsText(row.provider.fields),
+      row.provider.imagePath,
+      row.total,
+      row.completed,
+      row.notCompleted,
+      row.advanced,
+      row.late,
+      row.pending,
+      row.cancelled,
+      row.percentage ?? "Sin datos evaluados",
+    ]),
+  ];
+  return { summary, appointments, materials, providers };
 }
 
 export function createReportXlsx(report) {
   const rows = reportRows(report);
+  const sheetNames = ["Resumen", "Citas", "Materiales", "Proveedores"];
   const files = [
     ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
     ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
     ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Resumen" sheetId="1" r:id="rId1"/><sheet name="Citas" sheetId="2" r:id="rId2"/></sheets></workbook>`],
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheetNames.map((name, index) => `<sheet name="${name}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("")}</sheets></workbook>`],
     ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>`],
-    ["xl/worksheets/sheet1.xml", worksheetXml(rows.summary)],
-    ["xl/worksheets/sheet2.xml", worksheetXml(rows.appointments)],
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheetNames.map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join("")}<Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="16"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF17324D"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF102A43"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD9E2EA"/></left><right style="thin"><color rgb="FFD9E2EA"/></right><top style="thin"><color rgb="FFD9E2EA"/></top><bottom style="thin"><color rgb="FFD9E2EA"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" horizontal="center" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ["xl/worksheets/sheet1.xml", worksheetXml(rows.summary, { widths: [38, 22, 75, 22, 22, 22, 22, 22, 22, 28, 60], headerRows: [6, 7, 18, 19], titleRows: [1] })],
+    ["xl/worksheets/sheet2.xml", worksheetXml(rows.appointments, { widths: [28, 22, 38, 50, 42, 38, 14, 14, 20, 32, 24, 24, 30, 30, 30, 55, 20, 65, 18, 70, 65, 65, 28, 28, 28, 65], autoFilterHeaderRow: 1 })],
+    ["xl/worksheets/sheet3.xml", worksheetXml(rows.materials, { widths: [28, 22, 38, 14, 14, 24, 28, 55, 24, 24, 20, 30, 24], autoFilterHeaderRow: 1 })],
+    ["xl/worksheets/sheet4.xml", worksheetXml(rows.providers, { widths: [38, 22, 32, 28, 65, 50, 18, 16, 16, 16, 16, 16, 16, 28], autoFilterHeaderRow: 1 })],
   ];
   return zipStored(files);
 }
