@@ -111,6 +111,9 @@ test("report export creates a valid workbook with summary and appointment sheets
   assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="M2" s="1" t="inlineStr"><is><t>=no es fórmula<\/t><\/is><\/c>/);
   assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="Q2" s="1" t="inlineStr"><is><t>ABC123<\/t><\/is><\/c>/);
   assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="Z2" s="1" t="inlineStr"><is><t>\{\n  &quot;loadingBay&quot;: &quot;Puerta 2&quot;\n\}<\/t><\/is><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<row r="2" ht="(?:3[89]|[4-9][0-9]|1[0-7][0-9])" customHeight="1">/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<pageSetUpPr fitToPage="1"\/>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="1"\/>/);
   assert.match(files.get("xl/worksheets/sheet2.xml"), /<autoFilter ref="A1:Z4"\/>/);
   assert.match(files.get("xl/worksheets/sheet2.xml"), /state="frozen"/);
   assert.match(files.get("xl/worksheets/sheet3.xml"), /INFORME DE CITAS/);

@@ -19,7 +19,7 @@ import {
   sortAppointments,
 } from "./domain.js?v=2";
 // Bump this URL version when changing the exporter; browsers cache imported modules separately from app.js.
-import { createReportXlsx } from "./xlsx-export.js?v=9";
+import { createReportXlsx } from "./xlsx-export.js?v=10";
 
 const OWNER = "vip32189";
 const DATA_REPO = "BUGALAGRANDE";

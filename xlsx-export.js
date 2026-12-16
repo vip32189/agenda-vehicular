@@ -26,17 +26,49 @@ function columnName(index) {
   return name;
 }
 
+function displayLines(value, width) {
+  const text = String(value ?? "");
+  const charactersPerLine = Math.max(8, Math.floor(width * 1.05));
+  return text.split("\n").reduce((total, line) => {
+    const lineLength = Math.max(1, [...line].length);
+    return total + Math.max(1, Math.ceil(lineLength / charactersPerLine));
+  }, 0);
+}
+
+function fittedWidths(rows, widths) {
+  const maxColumns = Math.max(0, ...rows.map((row) => row.length));
+  return Array.from({ length: maxColumns }, (_, columnIndex) => {
+    const configuredWidth = widths[columnIndex] ?? 22;
+    const contentWidth = Math.max(0, ...rows.map((row) => String(row[columnIndex] ?? "")
+      .split("\n")
+      .reduce((max, line) => Math.max(max, [...line].length), 0)));
+    // Preserve the established layout as a minimum, widen short columns when
+    // needed, and wrap exceptionally long descriptions instead of creating
+    // unusably wide worksheets.
+    return Math.min(75, Math.max(configuredWidth, contentWidth + 2));
+  });
+}
+
+function rowHeight(row, rowNumber, widths, { headerRows, titleRows }) {
+  const baseHeight = titleRows.includes(rowNumber) ? 30 : headerRows.includes(rowNumber) ? 32 : 18;
+  const contentHeight = row.reduce((height, value, columnIndex) => Math.max(
+    height,
+    displayLines(value, widths[columnIndex] ?? 22) * 15 + 8,
+  ), 0);
+  return Math.min(180, Math.max(baseHeight, contentHeight));
+}
+
 function worksheetXml(rows, { widths = [], headerRows = [1], titleRows = [], autoFilterHeaderRow = null } = {}) {
   const lastCell = `${columnName(Math.max(0, ...rows.map((row) => row.length - 1)))}${rows.length}`;
   const maxColumns = Math.max(0, ...rows.map((row) => row.length));
+  const fitted = fittedWidths(rows, widths);
   const columns = Array.from({ length: maxColumns }, (_, index) =>
-    `<col min="${index + 1}" max="${index + 1}" width="${widths[index] ?? 22}" customWidth="1"/>`,
+    `<col min="${index + 1}" max="${index + 1}" width="${fitted[index].toFixed(2)}" customWidth="1"/>`,
   ).join("");
   const sheetRows = rows.map((row, rowIndex) => {
     const rowNumber = rowIndex + 1;
     const style = titleRows.includes(rowNumber) ? 3 : headerRows.includes(rowNumber) ? 2 : 1;
-    const height = titleRows.includes(rowNumber) ? ' ht="30" customHeight="1"'
-      : headerRows.includes(rowNumber) ? ' ht="32" customHeight="1"' : "";
+    const height = ` ht="${rowHeight(row, rowNumber, fitted, { headerRows, titleRows })}" customHeight="1"`;
     return `<row r="${rowNumber}"${height}>${row.map((value, columnIndex) => {
     const ref = `${columnName(columnIndex)}${rowIndex + 1}`;
     if (typeof value === "number" && Number.isFinite(value)) {
@@ -53,7 +85,7 @@ function worksheetXml(rows, { widths = [], headerRows = [1], titleRows = [], aut
     ? `<autoFilter ref="A${autoFilterHeaderRow}:${columnName(maxColumns - 1)}${rows.length}"/>`
     : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:${lastCell}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="${freezeRow}" topLeftCell="A${freezeRow + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${columns}</cols><sheetData>${sheetRows}</sheetData>${filter}<pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:${lastCell}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="${freezeRow}" topLeftCell="A${freezeRow + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${columns}</cols><sheetData>${sheetRows}</sheetData>${filter}<printOptions horizontalCentered="1"/><pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="1"/></worksheet>`;
 }
 
 function crc32(bytes) {
