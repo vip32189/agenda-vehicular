@@ -1740,6 +1740,91 @@ function renderProviderBarChart(rows) {
   `;
 }
 
+function reportField(label, value) {
+  const text = value === undefined || value === null || value === "" ? "No registrado"
+    : typeof value === "object" ? JSON.stringify(value, null, 2)
+      : String(value);
+  return `<p class="observation"><b>${escapeHTML(label)}:</b> ${escapeHTML(text)}</p>`;
+}
+
+function omitSensitiveReportData(value) {
+  if (Array.isArray(value)) return value.map(omitSensitiveReportData);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => !/(password|token|secret|hash)/i.test(key))
+    .map(([key, nestedValue]) => [key, omitSensitiveReportData(nestedValue)]));
+}
+
+function reportAppointmentExtras(appointment) {
+  const knownFields = new Set([
+    "id", "providerId", "providerUsername", "company", "providerFields",
+    "warehouseId", "warehouseName", "warehouseInfo", "purchaseOrder",
+    "title", "description", "materials", "material", "quantity", "vehiclePlate",
+    "date", "time", "status", "observations", "advancedDescription",
+    "leadTimeDays", "leadTimeCategory", "createdAt", "evaluatedAt", "cancelledAt",
+  ]);
+  const extra = Object.fromEntries(Object.entries(appointment).filter(([key]) =>
+    !knownFields.has(key) && !/(password|token|secret|hash)/i.test(key),
+  ).map(([key, value]) => [key, omitSensitiveReportData(value)]));
+  return Object.keys(extra).length
+    ? `<div><h5>Otros datos de la cita</h5><pre class="report-extra-data">${escapeHTML(JSON.stringify(extra, null, 2))}</pre></div>`
+    : "";
+}
+
+function renderReportAppointment({ row, appointment }) {
+  const materialCount = getAppointmentMaterials(appointment).length;
+  return `
+    <details class="report-appointment">
+      <summary>
+        <span><b>${escapeHTML(formatDateTime(appointment.date, appointment.time))}</b>
+          <span class="meta">${escapeHTML(row.provider.company)} · @${escapeHTML(row.provider.username)} · Orden ${escapeHTML(appointment.purchaseOrder || "No registrada")}</span>
+        </span>
+        <span class="pill">${escapeHTML(statusLabel(appointment.status))} · ${materialCount} ${materialCount === 1 ? "material" : "materiales"}</span>
+      </summary>
+      <div class="report-appointment-content">
+        <section>
+          <h4>Proveedor</h4>
+          ${reportField("Empresa", row.provider.company)}
+          ${reportField("Usuario", row.provider.username)}
+          ${reportField("ID de proveedor", row.provider.id)}
+          ${renderCustomFields(appointment.providerFields ?? row.provider.fields)}
+        </section>
+        <section>
+          <h4>Programación y resultado</h4>
+          ${reportField("ID de cita", appointment.id)}
+          ${reportField("Fecha", appointment.date)}
+          ${reportField("Hora (Colombia)", appointment.time ? formatTime12Hour(appointment.time) : "")}
+          <p><b>Anticipación:</b> ${renderBookingLeadTime(appointment)}</p>
+          ${reportField("Estado", statusLabel(appointment.status))}
+          ${reportField("Orden de compra", appointment.purchaseOrder)}
+          ${reportField("Título", appointment.title)}
+        </section>
+        <section>
+          <h4>Destino y llegada</h4>
+          ${reportField("ID de bodega", appointment.warehouseId)}
+          ${reportField("Bodega", appointment.warehouseName)}
+          ${reportField("Información de bodega", appointment.warehouseInfo)}
+          ${reportField("Placa del vehículo", appointment.vehiclePlate)}
+          ${reportField("Descripción de la llegada", appointment.description)}
+        </section>
+        <section>
+          <h4>Materiales</h4>
+          ${renderAppointmentMaterials(appointment)}
+        </section>
+        <section>
+          <h4>Evaluación y registro</h4>
+          ${reportField("Descripción del adelanto", appointment.advancedDescription)}
+          ${reportField("Apreciaciones / evaluación", appointment.observations)}
+          ${reportField("Fecha de creación", appointment.createdAt)}
+          ${reportField("Fecha de evaluación", appointment.evaluatedAt)}
+          ${reportField("Fecha de cancelación", appointment.cancelledAt)}
+        </section>
+        ${reportAppointmentExtras(appointment)}
+      </div>
+    </details>
+  `;
+}
+
 async function renderReport(report) {
   const { totals } = report;
   const providerImages = new Map();
@@ -1786,6 +1871,16 @@ async function renderReport(report) {
       </section>
     `).join("")
     : '<div class="empty">No hay citas para los filtros seleccionados.</div>';
+  const allAppointments = report.rows.flatMap((row) =>
+    row.appointments.map((appointment) => ({ row, appointment })),
+  ).sort((left, right) =>
+    left.appointment.date.localeCompare(right.appointment.date)
+      || left.appointment.time.localeCompare(right.appointment.time)
+      || left.row.provider.company.localeCompare(right.row.provider.company),
+  );
+  const appointmentRegister = allAppointments.length
+    ? allAppointments.map(renderReportAppointment).join("")
+    : '<div class="empty">No hay citas para los filtros seleccionados.</div>';
   $("report-output").innerHTML = `
     <h2>Informe de cumplimiento</h2>
     <p><b>Periodo:</b> ${escapeHTML(report.from)} a ${escapeHTML(report.to)} · <b>Zona horaria:</b> Colombia</p>
@@ -1806,6 +1901,11 @@ async function renderReport(report) {
       ${renderProviderBarChart(report.rows)}
     </section>
     ${renderPieChart(totals, "Resultados de todos los proveedores")}
+    <section id="report-appointments" class="report-appointments">
+      <h3>Registro completo de citas (${allAppointments.length})</h3>
+      <p class="meta">Incluye todas las citas del periodo y proveedores seleccionados. Abre cada registro para consultar los datos de programación, proveedor, destino, materiales y evaluación.</p>
+      <div class="report-appointment-list">${appointmentRegister}</div>
+    </section>
     ${providerSummary}
   `;
   $("report-print").disabled = false;
@@ -2027,6 +2127,19 @@ function bindPageEvents() {
     $("report-form").addEventListener("submit", generateReport);
     $("report-print").addEventListener("click", () => window.print());
     $("report-xlsx").addEventListener("click", downloadReportXlsx);
+    window.addEventListener("beforeprint", () => {
+      document.querySelectorAll("#report-appointments details").forEach((details) => {
+        details.dataset.printWasOpen = String(details.open);
+        details.open = true;
+      });
+    });
+    window.addEventListener("afterprint", () => {
+      document.querySelectorAll("#report-appointments details").forEach((details) => {
+        if (details.dataset.printWasOpen === undefined) return;
+        details.open = details.dataset.printWasOpen === "true";
+        delete details.dataset.printWasOpen;
+      });
+    });
     $("delete-history-form").addEventListener("submit", deleteHistory);
   }
 }

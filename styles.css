@@ -82,6 +82,17 @@ textarea { min-height: 92px; resize: vertical; }
 .metric b { display: block; font-size: 1.35rem; }
 .metric span { color: #5d6b79; font-size: .85rem; }
 .report-provider { margin-top: 16px; border-top: 1px solid #dfe6eb; padding-top: 16px; }
+.report-appointments { margin: 24px 0; border-top: 2px solid #d9e2ea; padding-top: 18px; }
+.report-appointment-list { display: grid; gap: 10px; }
+.report-appointment { border: 1px solid #d9e2ea; border-radius: 10px; padding: 12px; background: #fff; }
+.report-appointment > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style-position: inside; }
+.report-appointment > summary .meta { display: block; margin-top: 4px; }
+.report-appointment[open] > summary { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #dfe6eb; }
+.report-appointment-content { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.report-appointment-content section, .report-appointment-content > div { min-width: 0; }
+.report-appointment-content h4, .report-appointment-content h5 { margin: 0 0 8px; }
+.report-appointment-content p { margin: 5px 0; }
+.report-extra-data { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 .compliance-metric { grid-column: span 2; }
 .compliance-progress-wrap { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .compliance-progress { flex: 1; height: 15px; overflow: hidden; border-radius: 999px; background: #e2e7eb; }
@@ -194,6 +205,9 @@ footer { padding: 24px; text-align: center; color: #637280; font-size: .85rem; }
   .shell { max-width: none; padding: 0; }
   .card { border: 0; box-shadow: none; padding: 0; }
   .report-provider { break-inside: avoid; }
+  .report-appointment { break-inside: avoid; }
+  .report-appointment:not([open]) > .report-appointment-content { display: grid !important; }
+  .report-appointment > summary { display: flex; }
   .pie-chart { break-inside: avoid; }
   .report-provider-image { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   #report-output { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
